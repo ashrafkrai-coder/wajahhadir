@@ -75,7 +75,7 @@ async function showApp(sessionToken, email) {
     passwordInput.value = '';
     if (!appStarted) {
       appStarted = true;
-      import('./app.js?v=2.2.0').catch((error) => {
+      import('./app.js?v=2.3.0').catch((error) => {
         console.error('[Auth] Aplikasi gagal dimuat:', error);
         appStarted = false;
         showAuth('Aplikasi tidak dapat dimuat. Muat semula halaman dan cuba lagi.');

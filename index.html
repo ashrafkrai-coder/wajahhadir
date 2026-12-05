@@ -66,7 +66,7 @@
       </section>
 
       <section id="tab-attendance" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnAttendance" aria-hidden="true">
-        <div class="page-heading"><div><p class="eyebrow">REKOD MANUAL</p><h1>Kehadiran</h1><p class="subheading">Pilih status setiap murid untuk perjumpaan.</p></div></div>
+        <div class="page-heading"><div><p class="eyebrow">REKOD KEHADIRAN</p><h1>Kehadiran</h1><p class="subheading">Imbas wajah atau pilih status setiap murid.</p></div><button id="faceScanBtn" class="button button-primary" type="button">Imbas wajah</button></div>
         <div class="toolbar-card">
           <label class="field"><span>Perjumpaan</span><select id="attendanceSession" aria-label="Pilih perjumpaan"></select></label>
           <p class="date-display"><span>Tarikh perjumpaan</span><strong id="attendanceDate">Belum ditetapkan</strong></p>
@@ -109,7 +109,7 @@
           <label class="field"><span>URL Web App</span><input id="scriptUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="url" /></label>
           <button id="saveConnectionBtn" class="button button-secondary" type="button">Simpan sambungan</button>
         </div>
-        <div class="content-card privacy-card"><h2>Privasi data</h2><p>Aplikasi ini tidak menggunakan kamera atau menyimpan data wajah. Data murid dan kehadiran berada dalam Google Sheets; tab Akaun menyimpan salt dan hash kata laluan.</p></div>
+        <div class="content-card privacy-card"><h2>Data wajah dan privasi</h2><p>Aplikasi memproses video kamera pada peranti dan hanya menyimpan templat angka wajah (bukan foto) dalam lajur D tab <strong>Senarai</strong> Google Sheets. Semua akaun berdaftar berkongsi data Sheet. Dapatkan kebenaran sekolah dan penjaga sebelum mendaftarkan wajah. Sistem tidak mengesan foto atau video palsu.</p></div>
       </section>
     </main>
 
@@ -120,6 +120,15 @@
       <button id="tabBtnSettings" class="tab-btn" data-tab="settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1"><span aria-hidden="true">⚙</span><small>Tetapan</small></button>
     </nav>
   </div>
+  <dialog id="faceDialog" class="face-dialog" aria-labelledby="faceDialogTitle">
+    <div class="face-dialog-head"><div><p class="eyebrow">PENGECAMAN WAJAH</p><h2 id="faceDialogTitle">Imbas kehadiran</h2></div><button id="faceDialogClose" class="icon-button" type="button" aria-label="Tutup kamera">×</button></div>
+    <div class="face-stage"><video id="faceVideo" playsinline muted autoplay></video><canvas id="faceCanvas"></canvas></div>
+    <p id="faceStatus" class="notice" role="status" aria-live="polite">Sedia.</p>
+    <p id="faceScanNotice" class="helper-text">Lihat kamera seorang demi seorang. Selepas padanan stabil, status mereka ditandakan hadir. Tekan Selesai imbas untuk menandakan murid yang tidak dikesan sebagai tidak hadir, kemudian semak dan simpan rekod.</p>
+    <div id="faceScanControls" class="button-row"><button id="faceFinishScanBtn" class="button button-secondary" type="button">Selesai imbas</button></div>
+    <div id="faceEnrollControls" class="button-row" hidden><button id="faceCaptureBtn" class="button button-secondary" type="button">Ambil sampel (0)</button><button id="faceSaveBtn" class="button button-primary" type="button" disabled>Simpan templat wajah</button></div>
+    <p class="face-consent-note">Pastikan kebenaran sekolah dan penjaga telah diperoleh. Kamera akan berhenti apabila tetingkap ditutup.</p>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script>
     if ('serviceWorker' in navigator) {

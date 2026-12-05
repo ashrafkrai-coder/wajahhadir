@@ -124,6 +124,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .student-info { flex: 1; min-width: 0; }
 .student-info strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .student-info small { display: block; color: var(--muted); font-size: 10px; }
+.student-face-actions { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 2px; }
+.student-face-actions .text-button { font-size: 10px; white-space: nowrap; }
+.danger-text { color: var(--red); }
 .status-actions { display: flex; gap: 4px; flex: none; }
 .status-button { min-width: 62px; min-height: 40px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--muted); font-size: 10px; font-weight: 700; }
 .status-button.present[aria-pressed="true"] { border-color: #bedfca; background: var(--green-soft); color: var(--green-dark); }
@@ -162,6 +165,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .toast.error { border-color: #efd1d0; color: var(--red); }
 .toast.success { border-color: #cce4d3; color: var(--green-dark); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+.face-dialog { width: min(100% - 24px, 620px); max-height: min(92dvh, 900px); overflow: auto; padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgba(0,0,0,.25); }
+.face-dialog::backdrop { background: rgba(16,28,21,.66); backdrop-filter: blur(4px); }
+.face-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.face-dialog-head h2 { margin: 0; font-size: 20px; }
+.face-stage { position: relative; overflow: hidden; width: 100%; aspect-ratio: 4 / 3; border-radius: 15px; background: #101813; }
+.face-stage video, .face-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.face-stage canvas { pointer-events: none; }
+.face-consent-note { margin: 14px 0 0; color: var(--muted); font-size: 11px; }
+.face-dialog .notice { margin: 12px 0 6px; }
+.face-dialog .notice.error { color: var(--red); }
 @media (min-width: 760px) {
   .app { padding-bottom: 28px; }
   .topbar { height: 72px; gap: 14px; padding: 0 max(24px, calc((100% - 1120px) / 2)); }
@@ -180,6 +193,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .student-avatar { width: 38px; height: 38px; }
   .status-actions { gap: 7px; }
   .status-button { min-width: 69px; min-height: 40px; padding: 6px 10px; font-size: 11px; }
+  .student-face-actions { flex-direction: row; gap: 9px; }
+  .student-face-actions .text-button { font-size: 12px; }
   .student-info strong { font-size: 14px; }
   .student-info small { font-size: 11px; }
   .date-grid { gap: 10px; }

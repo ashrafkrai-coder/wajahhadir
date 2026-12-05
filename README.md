@@ -28,26 +28,26 @@ Selepas mengubah `Code.gs`, terbitkan versi baharu pada deployment Apps Script y
 
 ## Cara merekod kehadiran
 
-1. Buka **Murid**, tambah nama dan kelas, atau muat senarai daripada tab `Senarai`.
-2. Simpan senarai murid ke Google Sheets.
+1. Buka **Murid**, tambah nama dan kelas, atau muat senarai daripada tab `Senarai`, kemudian simpan senarai.
+2. Tekan **Daftar wajah** pada murid dan ambil sekurang-kurangnya 3 sampel. Kamera memproses video pada peranti; tiada gambar disimpan.
 3. Buka **Tetapan**, masukkan tarikh untuk 12 sesi dan simpan ke Sheets.
-4. Buka **Kehadiran**, pilih sesi dan tandakan setiap murid sebagai **Hadir** atau **Tidak hadir**. Gunakan **Tandakan semua hadir** apabila sesuai.
-5. Simpan ke Google Sheets. Status bagi semua murid dalam tapisan kelas yang dipilih mesti ditandakan sebelum disimpan.
-6. Buka **Dashboard** untuk melihat ringkasan 12 sesi. Tekan butang segar semula untuk memuat rekod terkini.
+4. Buka **Kehadiran**, pilih sesi dan tekan **Imbas wajah**. Murid melihat kamera seorang demi seorang; padanan stabil menandakan mereka hadir.
+5. Semak status dan tekan **Simpan ke Google Sheets**. Kehadiran manual masih boleh digunakan; status semua murid dalam tapisan mesti lengkap.
+6. Buka **Dashboard** untuk melihat ringkasan. Tekan butang segar semula untuk memuat rekod terkini.
 
 ## Struktur Google Sheets
 
 | Tab | Kandungan |
 |---|---|
 | `Kehadiran` | Rekod setiap murid mengikut sesi, tarikh, kelas dan status. |
-| `Senarai` | Nama murid, kelas dan ID murid. |
+| `Senarai` | Nama, kelas, ID murid dan templat angka wajah di lajur D. |
 | `Tetapan` | 12 sesi dan tarikh perjumpaan. |
 | `Log` | Sejarah hantaran dan perubahan status. |
 | `Akaun` | E-mel, salt, hash kata laluan dan bilangan iterasi; tiada kata laluan teks biasa. |
 | `SesiLogMasuk` | Hash token sesi dan waktu tamat; token mentah tidak disimpan dalam Sheet. |
 | `Jadual <kelas>` | Ringkasan kehadiran setiap kelas yang dijana selepas rekod dihantar. |
 
-Semua pemprosesan pengecaman wajah telah dikeluarkan daripada aliran aplikasi. Data lama yang hanya tersimpan setempat tidak dimuat secara automatik; selaraskan rekod itu ke Google Sheets menggunakan versi aplikasi lama sebelum bertukar kepada versi ini.
+Templat wajah ialah data biometrik sensitif. Semua akaun berdaftar berkongsi Sheet yang sama dan dapat mengaksesnya melalui aplikasi. Dapatkan kebenaran sekolah dan penjaga, hadkan perkongsian Sheet, dan padam templat apabila tidak lagi diperlukan. Sistem tidak menyediakan pengesanan liveness; guru perlu memerhati murid semasa mengimbas. Data wajah lama yang hanya tersimpan setempat tidak dimuat secara automatik.
 
 ## Semakan
 

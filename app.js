@@ -1,4 +1,5 @@
 import { escapeHtml, normalizeSessions, uniqueNames } from './app-core.js';
+import { initFaceAttendance } from './face.js';
 
 const $ = (id) => document.getElementById(id);
 const STORAGE = { settings: 'hw.settings' };
@@ -241,7 +242,8 @@ function renderStudents() {
   $('studentList').innerHTML = filtered.map((student) => `
     <article class="student-row">
       <span class="student-avatar" aria-hidden="true">${escapeHtml(initials(student.nama))}</span>
-      <span class="student-info"><strong>${escapeHtml(student.nama)}</strong><small>${escapeHtml(student.kelas || 'Kelas belum ditetapkan')}</small></span>
+      <span class="student-info"><strong>${escapeHtml(student.nama)}</strong><small>${escapeHtml(student.kelas || 'Kelas belum ditetapkan')} · ${escapeHtml(student.wajah?.length >= 3 ? `${student.wajah.length} sampel wajah` : 'Belum daftar wajah')}</small></span>
+      <span class="student-face-actions"><button class="text-button" type="button" data-face-action="enrol" data-id="${escapeHtml(student.id)}">${student.wajah?.length >= 3 ? 'Daftar semula' : 'Daftar wajah'}</button>${student.wajah?.length ? `<button class="text-button danger-text" type="button" data-face-action="delete" data-id="${escapeHtml(student.id)}">Padam</button>` : ''}</span>
     </article>`).join('');
   $('studentsEmpty').hidden = filtered.length > 0;
 }
@@ -259,7 +261,7 @@ function normalizeRoster(data) {
   return (Array.isArray(data.murid) ? data.murid : [])
     .map((item) => typeof item === 'string'
       ? { nama: item.trim(), kelas: '' }
-      : { nama: String(item.nama || '').trim(), kelas: String(item.kelas || '').trim(), id: String(item.id || '') })
+      : { nama: String(item.nama || '').trim(), kelas: String(item.kelas || '').trim(), id: String(item.id || ''), wajah: Array.isArray(item.wajah) ? item.wajah : [] })
     .filter((item) => item.nama);
 }
 
@@ -271,6 +273,7 @@ function mergeRoster(rows) {
         && student.kelas.toLocaleLowerCase() === row.kelas.toLocaleLowerCase());
     if (existing) {
       existing.kelas = row.kelas || existing.kelas;
+      if (Array.isArray(row.wajah)) existing.wajah = row.wajah;
       if (row.id && row.id !== existing.id) {
         Object.values(attendance).forEach((records) => {
           if (records && records[existing.id] && !records[row.id]) records[row.id] = records[existing.id];
@@ -279,7 +282,7 @@ function mergeRoster(rows) {
         existing.id = row.id;
       }
     } else {
-      students.push({ id: row.id || makeId(), nama: row.nama, kelas: row.kelas });
+      students.push({ id: row.id || makeId(), nama: row.nama, kelas: row.kelas, wajah: Array.isArray(row.wajah) ? row.wajah : [] });
       added++;
     }
   });
@@ -440,7 +443,7 @@ async function saveAttendanceToSheet() {
         kelas: student.kelas,
         status: records[student.id].status,
         masa: records[student.id].masa || '',
-        kaedah: 'manual'
+        kaedah: records[student.id].kaedah || 'manual'
       }))
     });
     setSheetStatus(`Kehadiran disimpan (${result.ditulis || 0} rekod).`, 'success');
@@ -454,6 +457,55 @@ async function saveAttendanceToSheet() {
     renderAttendance();
   }
 }
+
+async function saveStudentFace(studentId, wajah) {
+  await sheetRequest('wajah', { mode: 'save', id: studentId, wajah });
+  const student = students.find((item) => item.id === studentId);
+  if (student) student.wajah = wajah;
+  renderStudents();
+}
+
+async function deleteStudentFace(studentId) {
+  await sheetRequest('wajah', { mode: 'delete', id: studentId });
+  const student = students.find((item) => item.id === studentId);
+  if (student) student.wajah = [];
+  renderStudents();
+}
+
+initFaceAttendance({
+  students: () => students,
+  selectedStudent: (id) => students.find((student) => student.id === id),
+  setPresent: (id, name) => {
+    const records = currentSessionRecords();
+    if (records[id]?.status === 'Hadir') return;
+    records[id] = {
+      ...(records[id] || {}),
+      status: 'Hadir',
+      masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
+      kaedah: 'wajah'
+    };
+    renderAttendance();
+    renderDashboard();
+    showToast(`Hadir melalui imbasan: ${name}`, 'success');
+  },
+  setUnmarkedAbsent: () => {
+    const records = currentSessionRecords();
+    students.forEach((student) => {
+      if (records[student.id]?.status) return;
+      records[student.id] = {
+        status: 'Tidak Hadir',
+        masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
+        kaedah: 'wajah'
+      };
+    });
+    renderAttendance();
+    renderDashboard();
+    showToast('Murid yang belum dikesan ditandakan tidak hadir. Semak sebelum simpan.', 'success');
+  },
+  saveFace: saveStudentFace,
+  deleteFace: deleteStudentFace,
+  notify: (message, type = 'success') => showToast(message, type)
+});
 
 function switchTab(name) {
   document.querySelectorAll('.tab-btn').forEach((button) => {

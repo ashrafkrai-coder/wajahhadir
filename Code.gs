@@ -226,8 +226,9 @@ function getLogSheet_() {
 }
 
 function getSenaraiSheet_() {
-  const sh = ensureSheet_(SHEET_SENARAI, ['Nama', 'Kelas', 'ID Murid']);
-  if (sh.getLastColumn() < 3) sh.getRange(1, 1, 1, 3).setValues([['Nama', 'Kelas', 'ID Murid']]);
+  const headers = ['Nama', 'Kelas', 'ID Murid', 'Templat Wajah'];
+  const sh = ensureSheet_(SHEET_SENARAI, headers);
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
   return sh;
 }
 
@@ -485,7 +486,7 @@ function doPost(e) {
       tamatkanSesi_(d.sessionToken);
       return jsonOut_({ ok: true });
     }
-    if (!['murid', 'tetapan', 'rekod', 'kehadiran'].includes(d.action)) throw new Error('Aksi tidak dikenali.');
+    if (!['murid', 'wajah', 'tetapan', 'rekod', 'kehadiran'].includes(d.action)) throw new Error('Aksi tidak dikenali.');
 
     const requestId = String(d.requestId || '').slice(0, 80);
     if (requestId) {
@@ -525,10 +526,39 @@ function doPost(e) {
         return jsonOut_({ ok: true, ditambah: ditambah, dikemas: d.murid.length - ditambah });
       }
       const last = sh.getLastRow();
-      const murid = last < 2 ? [] : sh.getRange(2, 1, last - 1, 3).getValues()
+        const murid = last < 2 ? [] : sh.getRange(2, 1, last - 1, 4).getValues()
         .filter(function (r) { return r[0]; })
-        .map(function (r) { return { nama: selamatSheet_(r[0]), kelas: selamatSheet_(r[1]), id: String(r[2] || '') }; });
+          .map(function (r) {
+            let wajah = [];
+            try { wajah = JSON.parse(String(r[3] || '[]')); } catch (e) {}
+            return { nama: String(r[0]), kelas: String(r[1] || ''), id: String(r[2] || ''), wajah: Array.isArray(wajah) ? wajah : [] };
+          });
       return jsonOut_({ ok: true, murid: murid });
+    }
+
+    if (d.action === 'wajah') {
+      const id = String(d.id || '').trim();
+      if (!id || id.length > 80) throw new Error('ID murid tidak sah.');
+      const sh = getSenaraiSheet_();
+      const last = sh.getLastRow();
+      if (last < 2) throw new Error('Murid belum disimpan dalam tab Senarai.');
+      const rows = sh.getRange(2, 1, last - 1, 3).getDisplayValues();
+      const index = rows.findIndex(function (row) { return String(row[2] || '').trim() === id; });
+      if (index < 0) throw new Error('Murid tidak ditemui dalam tab Senarai. Simpan senarai murid dahulu.');
+      if (d.mode === 'delete') {
+        sh.getRange(index + 2, 4).clearContent();
+        return jsonOut_({ ok: true });
+      }
+      if (d.mode !== 'save' || !Array.isArray(d.wajah) || d.wajah.length < 3 || d.wajah.length > 8) throw new Error('Sediakan antara 3 hingga 8 sampel wajah.');
+      d.wajah.forEach(function (sample) {
+        if (!Array.isArray(sample) || sample.length !== 128 || sample.some(function (value) { return typeof value !== 'number' || !isFinite(value) || value < -1 || value > 1; })) {
+          throw new Error('Format sampel wajah tidak sah.');
+        }
+      });
+      const encoded = JSON.stringify(d.wajah);
+      if (encoded.length > 50000) throw new Error('Templat wajah terlalu besar.');
+      sh.getRange(index + 2, 4).setNumberFormat('@').setValue(encoded);
+      return jsonOut_({ ok: true, sampel: d.wajah.length });
     }
 
     if (d.action === 'tetapan') {
