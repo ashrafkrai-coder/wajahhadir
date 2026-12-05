@@ -1,22 +1,22 @@
 /**
- * Hadir Wajah - Google Apps Script (Web App) v2
+ * Kelab Kelas Kemahiran al-Quran - Google Apps Script (Web App)
  *
  * Tab yang diurus (dicipta automatik):
  *  - Kehadiran : senarai penuh, satu baris = satu murid pada satu tarikh+sesi (sumber data).
  *  - Jadual    : jadual kehadiran (murid di baris, tarikh di lajur) dengan jumlah dan peratus.
  *                Satu tab bagi setiap kelas, cth "Jadual 5 Anjal". Dibina semula setiap kali hantar.
  *  - Log       : rekod tambah-sahaja (tidak pernah ditimpa) bagi setiap hantaran dan setiap perubahan status.
- *  - Senarai   : (pilihan) Nama di lajur A, Kelas di lajur B, untuk "Dari Sheet" dalam aplikasi.
+ *  - Senarai   : Nama, Kelas dan ID Murid untuk aplikasi.
+ *  - Tetapan   : 12 sesi dan tarikh perjumpaan.
  *
  * PENTING: skrip ini mesti dibuka dari Sheet anda (Extensions > Apps Script) supaya terikat dengan Sheet.
  * Jika skrip berdiri sendiri, tambah Script property SHEET_ID = ID Sheet (bahagian antara /d/ dan /edit dalam URL).
- *
- * Kod rahsia (pilihan): Project Settings > Script properties > TOKEN = kod anda.
  */
 
 const SHEET_REKOD = 'Kehadiran';
 const SHEET_SENARAI = 'Senarai';
 const SHEET_LOG = 'Log';
+const SHEET_TETAPAN = 'Tetapan';
 const PREFIX_JADUAL = 'Jadual';
 
 const HEADERS = ['Tarikh', 'Sesi', 'Kelas', 'Bil', 'Nama', 'Status', 'Masa', 'Kaedah', 'Dikemas kini', 'ID Murid'];
@@ -28,11 +28,6 @@ const TIDAK = '✗';
 /* ---------------- Asas ---------------- */
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-}
-
-function semakToken_(token) {
-  const wajib = PropertiesService.getScriptProperties().getProperty('TOKEN');
-  if (wajib && String(token || '') !== wajib) throw new Error('Kod rahsia tidak sah');
 }
 
 function selamatSheet_(value) {
@@ -88,6 +83,67 @@ function getLogSheet_() {
   return sh;
 }
 
+function getSenaraiSheet_() {
+  const sh = ensureSheet_(SHEET_SENARAI, ['Nama', 'Kelas', 'ID Murid']);
+  if (sh.getLastColumn() < 3) sh.getRange(1, 1, 1, 3).setValues([['Nama', 'Kelas', 'ID Murid']]);
+  return sh;
+}
+
+function tarikhSah_(value) {
+  const text = String(value || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const p = text.split('-').map(Number);
+  const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+  return d.getUTCFullYear() === p[0] && d.getUTCMonth() === p[1] - 1 && d.getUTCDate() === p[2];
+}
+
+function tarikhObj_(iso) {
+  const p = String(iso).split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2]);
+}
+
+function getTetapanSheet_() {
+  const sh = ensureSheet_(SHEET_TETAPAN, ['Sesi', 'Tarikh']);
+  const last = sh.getLastRow();
+  const rows = last > 1 ? sh.getRange(2, 1, last - 1, 2).getValues() : [];
+  const dates = {};
+  rows.forEach(function (row) {
+    const n = Number(String(row[0]).replace(/^Sesi\s*/i, ''));
+    if (Number.isInteger(n) && n >= 1 && n <= 12) {
+      const date = row[1] instanceof Date
+        ? Utilities.formatDate(row[1], Session.getScriptTimeZone(), 'yyyy-MM-dd')
+        : String(row[1] || '').trim();
+      dates[n] = tarikhSah_(date) ? date : '';
+    }
+  });
+  const canonical = Array.from({ length: 12 }, function (_, i) {
+    const date = dates[i + 1] || '';
+    return ['Sesi ' + (i + 1), date ? tarikhObj_(date) : ''];
+  });
+  sh.getRange(2, 1, 12, 1).setNumberFormat('@');
+  const dateRange = sh.getRange(2, 2, 12, 1);
+  dateRange.setNumberFormat('dd/MM/yyyy');
+  dateRange.setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireDate()
+      .setAllowInvalid(false)
+      .setHelpText('Pilih tarikh perjumpaan daripada kalendar.')
+      .build()
+  );
+  sh.getRange(2, 1, 12, 2).setValues(canonical);
+  return sh;
+}
+
+function bacaTetapan_() {
+  const sh = getTetapanSheet_();
+  return sh.getRange(2, 1, 12, 2).getValues().map(function (row, i) {
+    const date = row[1] instanceof Date
+      ? Utilities.formatDate(row[1], Session.getScriptTimeZone(), 'yyyy-MM-dd')
+      : String(row[1] || '').trim();
+    return { sesi: i + 1, tarikh: tarikhSah_(date) ? date : '' };
+  });
+}
+
 function colLetter_(n) {
   let s = '';
   while (n > 0) {
@@ -106,9 +162,10 @@ function nowStr_() {
 function sediakan() {
   getRekodSheet_();
   getLogSheet_();
-  ensureSheet_(SHEET_SENARAI, ['Nama', 'Kelas']);
+  getSenaraiSheet_();
+  getTetapanSheet_();
   binaSemuaJadual();
-  try { getSS_().toast('Tab Kehadiran, Jadual, Log dan Senarai sedia.', 'Hadir Wajah', 5); } catch (e) {}
+  try { getSS_().toast('Tab Kehadiran, Jadual, Log, Senarai dan Tetapan sedia.', 'Kelab al-Quran', 5); } catch (e) {}
 }
 
 function binaSemuaJadual() {
@@ -135,7 +192,7 @@ function binaSemuaJadual() {
 function onOpen() {
   try {
     SpreadsheetApp.getUi()
-      .createMenu('Hadir Wajah')
+      .createMenu('Kelab al-Quran')
       .addItem('Sediakan tab', 'sediakan')
       .addItem('Bina semula Jadual', 'binaSemuaJadual')
       .addToUi();
@@ -263,7 +320,6 @@ function doPost(e) {
   try {
     lock.waitLock(20000);
     const d = JSON.parse(e.postData.contents);
-    semakToken_(d.token);
 
     const requestId = String(d.requestId || '').slice(0, 80);
     if (requestId) {
@@ -272,19 +328,61 @@ function doPost(e) {
     }
 
     if (d.action === 'murid') {
-      const sh = getSS_().getSheetByName(SHEET_SENARAI);
-      if (!sh) throw new Error('Tab "' + SHEET_SENARAI + '" tidak dijumpai. Jalankan fungsi sediakan() dahulu.');
+      const sh = getSenaraiSheet_();
+      if (Array.isArray(d.murid)) {
+        if (d.murid.length > 5000) throw new Error('Senarai murid terlalu besar');
+        const last = sh.getLastRow();
+        const lama = last > 1 ? sh.getRange(2, 1, last - 1, 3).getValues() : [];
+        const petaMurid = {};
+        lama.forEach(function (row, i) {
+          const key = String(row[0] || '').trim().toLocaleLowerCase() + '\u0001' + String(row[1] || '').trim().toLocaleLowerCase();
+          if (key !== '\u0001') petaMurid[key] = i;
+        });
+        const baharu = [];
+        let ditambah = 0;
+        d.murid.forEach(function (murid) {
+          if (!murid || typeof murid.nama !== 'string' || !murid.nama.trim()) throw new Error('Nama murid tidak sah');
+          const nama = murid.nama.trim();
+          const kelas = String(murid.kelas || '').trim();
+          const id = String(murid.id || nama).trim();
+          if (nama.length > 200 || kelas.length > 60 || id.length > 80) throw new Error('Maklumat murid terlalu panjang');
+          const key = nama.toLocaleLowerCase() + '\u0001' + kelas.toLocaleLowerCase();
+          const row = [selamatSheet_(nama), selamatSheet_(kelas), selamatSheet_(id)];
+          if (key in petaMurid) {
+            sh.getRange(petaMurid[key] + 2, 1, 1, 3).setValues([row]);
+          } else {
+            baharu.push(row);
+            ditambah++;
+          }
+        });
+        if (baharu.length) sh.getRange(sh.getLastRow() + 1, 1, baharu.length, 3).setValues(baharu);
+        return jsonOut_({ ok: true, ditambah: ditambah, dikemas: d.murid.length - ditambah });
+      }
       const last = sh.getLastRow();
-      const murid = last < 2 ? [] : sh.getRange(2, 1, last - 1, 2).getValues()
+      const murid = last < 2 ? [] : sh.getRange(2, 1, last - 1, 3).getValues()
         .filter(function (r) { return r[0]; })
-        .map(function (r) { return { nama: selamatSheet_(r[0]), kelas: selamatSheet_(r[1]) }; });
+        .map(function (r) { return { nama: selamatSheet_(r[0]), kelas: selamatSheet_(r[1]), id: String(r[2] || '') }; });
       return jsonOut_({ ok: true, murid: murid });
+    }
+
+    if (d.action === 'tetapan') {
+      if (!Array.isArray(d.sesi) || d.sesi.length !== 12) throw new Error('Tetapan mesti mengandungi 12 sesi');
+      const rows = d.sesi.map(function (item, i) {
+        const n = Number(item && item.sesi);
+        const date = String(item && item.tarikh || '').trim();
+        if (n !== i + 1 || (date && !tarikhSah_(date))) throw new Error('Tetapan sesi atau tarikh tidak sah');
+        return ['Sesi ' + (i + 1), date ? tarikhObj_(date) : ''];
+      });
+      const sh = getTetapanSheet_();
+      sh.getRange(2, 1, 12, 2).setValues(rows);
+      return jsonOut_({ ok: true, sesi: bacaTetapan_() });
     }
 
     const tarikh = String(d.tarikh || '');
     const sesi = String(d.sesi || '');
     const rekod = d.rekod || [];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(tarikh)) throw new Error('Tarikh tidak sah');
+    if (!tarikhSah_(tarikh)) throw new Error('Tarikh tidak sah');
+    if (!/^Sesi (?:[1-9]|1[0-2])$/.test(sesi)) throw new Error('Sesi tidak sah');
     if (sesi.length > 60) throw new Error('Sesi terlalu panjang');
     if (!Array.isArray(rekod) || rekod.length > 5000) throw new Error('Senarai rekod tidak sah');
 
@@ -294,12 +392,13 @@ function doPost(e) {
 
     const peta = {};
     data.forEach(function (r, i) {
-      const key = JSON.stringify([String(r[0]), String(r[1]), String(r[2]), String(r[9] || r[4])]);
-      peta[key] = i;
+      const sessionKey = String(r[1]);
+      const classKey = String(r[2]);
+      peta[JSON.stringify([sessionKey, classKey, String(r[9] || r[4])])] = i;
+      peta[JSON.stringify([sessionKey, classKey, String(r[4])])] = i;
     });
 
     const sekarang = nowStr_();
-    const sesiKunci = sesi || '-';
     const baru = [];
     const logBaris = [];
     let kemas = 0;
@@ -314,8 +413,8 @@ function doPost(e) {
       const bil = Number(r.bil);
       if (!Number.isInteger(bil) || bil < 1 || bil > 5000) throw new Error('Nombor murid tidak sah');
       const baris = [tarikh, selamatSheet_(sesi), selamatSheet_(kelas), bil, selamatSheet_(r.nama.trim()), r.status, selamatSheet_(r.masa), selamatSheet_(r.kaedah), sekarang, selamatSheet_(muridId)];
-      const kunci = JSON.stringify([tarikh, sesi, kelas, muridId]);
-      const kunciLama = JSON.stringify([tarikh, sesi, kelas, String(r.nama.trim())]);
+      const kunci = JSON.stringify([sesi, kelas, muridId]);
+      const kunciLama = JSON.stringify([sesi, kelas, String(r.nama.trim())]);
       if (kunci in peta || kunciLama in peta) {
         const idx = (kunci in peta) ? peta[kunci] : peta[kunciLama];
         const lama = String(data[idx][5]);
@@ -368,28 +467,51 @@ function doPost(e) {
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
-    semakToken_(p.token);
+
+    if (p.action === 'tetapan') {
+      return jsonOut_({ ok: true, sesi: bacaTetapan_() });
+    }
+
+    if (p.action === 'rekod') {
+      const sh = getRekodSheet_();
+      const last = sh.getLastRow();
+      const rekod = last < 2 ? [] : sh.getRange(2, 1, last - 1, HEADERS.length).getValues()
+        .filter(function (row) { return row[0] && row[1] && row[4]; })
+        .map(function (row) {
+          return {
+            tarikh: String(row[0] || ''),
+            sesi: String(row[1] || ''),
+            kelas: String(row[2] || ''),
+            bil: Number(row[3]) || 0,
+            nama: String(row[4] || ''),
+            status: String(row[5] || ''),
+            masa: String(row[6] || ''),
+            kaedah: String(row[7] || ''),
+            id: String(row[9] || '')
+          };
+        });
+      return jsonOut_({ ok: true, rekod: rekod });
+    }
 
     if (p.action !== 'murid') {
       // Semakan: buka URL /exec dalam pelayar untuk sahkan sambungan ke Sheet
       const ss = getSS_();
       return jsonOut_({
         ok: true,
-        mesej: 'Hadir Wajah aktif',
+        mesej: 'Kelab Kelas Kemahiran al-Quran aktif',
         sheet: ss.getName(),
         tab: ss.getSheets().map(function (s) { return s.getName(); })
       });
     }
 
-    const sh = getSS_().getSheetByName(SHEET_SENARAI);
-    if (!sh) throw new Error('Tab "' + SHEET_SENARAI + '" tidak dijumpai. Jalankan fungsi sediakan() dahulu.');
+    const sh = getSenaraiSheet_();
     const last = sh.getLastRow();
     if (last < 2) return jsonOut_({ ok: true, murid: [] });
 
-    const rows = sh.getRange(2, 1, last - 1, 2).getValues();
+    const rows = sh.getRange(2, 1, last - 1, 3).getValues();
     const murid = rows
       .filter(function (r) { return r[0]; })
-      .map(function (r) { return { nama: String(r[0]).trim(), kelas: String(r[1] || '').trim() }; });
+      .map(function (r) { return { nama: String(r[0]).trim(), kelas: String(r[1] || '').trim(), id: String(r[2] || '') }; });
     return jsonOut_({ ok: true, murid: murid });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err.message || err) });

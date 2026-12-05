@@ -3,301 +3,109 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Hadir Wajah</title>
-  <meta name="description" content="Rekod kehadiran murid melalui pengecaman wajah. Data wajah disimpan pada peranti guru sahaja." />
-
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
-  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#f5f7f4" />
+  <meta name="description" content="Rekod kehadiran Perjumpaan Kelab Kelas Kemahiran al-Quran." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Hadir Wajah" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-title" content="Kelab al-Quran" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
+  <title>Kehadiran Kelab al-Quran</title>
 </head>
 <body>
   <div class="app">
-    <header class="navbar">
-      <div class="nav-side"><span id="netBadge" class="pill pill-online">Dalam talian</span></div>
-      <div class="nav-title">Hadir Wajah</div>
-      <div class="nav-side nav-right"><button id="loginAdminBtn" class="btn-link">Pentadbir</button><button id="logoutBtn" class="btn-link" hidden>Log keluar</button><button id="installBtn" class="btn-link" hidden>Pasang</button></div>
+    <header class="topbar">
+      <a class="brand" href="#dashboard" aria-label="Ke Dashboard">
+        <span class="brand-mark" aria-hidden="true">ق</span>
+        <span><strong>Kelab al-Quran</strong><small>Kelas Kemahiran</small></span>
+      </a>
+      <div class="top-actions">
+        <span id="netBadge" class="connection"><span class="connection-dot"></span><span id="netText">Dalam talian</span></span>
+        <button id="refreshBtn" class="icon-button" type="button" aria-label="Segar semula data" title="Segar semula">↻</button>
+      </div>
     </header>
 
     <main class="main">
-      <!-- ============ TAB IMBAS ============ -->
-      <section id="tab-scan" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnScan">
-        <h1 class="large-title">Kehadiran</h1>
-
-        <div class="group">
-          <label class="form-row">
-            <span class="form-label">Tarikh</span>
-            <input type="date" id="fDate" />
-          </label>
-          <label class="form-row">
-            <span class="form-label">Sesi</span>
-            <input type="text" id="fSesi" placeholder="cth: P1 Pendidikan Islam" maxlength="60" />
-          </label>
+      <section id="tab-dashboard" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnDashboard">
+        <div class="page-heading">
+          <div><p class="eyebrow">RINGKASAN</p><h1>Dashboard</h1><p class="subheading">Pantau kehadiran setiap perjumpaan.</p></div>
+        </div>
+        <p id="sheetStatus" class="notice" role="status">Menyambung ke Google Sheets…</p>
+        <div class="metrics" aria-label="Ringkasan kehadiran">
+          <article class="metric-card"><span class="metric-icon green" aria-hidden="true">✓</span><div><span class="metric-label">Murid berdaftar</span><strong id="metricStudents">0</strong></div></article>
+          <article class="metric-card"><span class="metric-icon blue" aria-hidden="true">▦</span><div><span class="metric-label">Sesi bertarikh</span><strong id="metricDated">0 <small>/ 12</small></strong></div></article>
+          <article class="metric-card"><span class="metric-icon amber" aria-hidden="true">◷</span><div><span class="metric-label">Rekod kehadiran</span><strong id="metricRecorded">0</strong></div></article>
+          <article class="metric-card"><span class="metric-icon violet" aria-hidden="true">%</span><div><span class="metric-label">Purata kehadiran</span><strong id="metricRate">—</strong></div></article>
         </div>
 
-        <div class="group">
-          <label class="form-row">
-            <span class="form-label">Kelas</span>
-            <select id="scanClassFilter" aria-label="Tapis kelas untuk kehadiran">
-              <option value="">Semua kelas</option>
-            </select>
-          </label>
-          <label class="form-row">
-            <span class="form-label">Cari nama</span>
-            <input type="search" id="scanNameSearch" placeholder="Taip nama murid" autocomplete="off" maxlength="100" />
-          </label>
-        </div>
-
-        <div class="stage" id="stageScan">
-          <video id="vidScan" playsinline muted autoplay></video>
-          <canvas id="cvScan"></canvas>
-          <span class="bracket tl"></span><span class="bracket tr"></span>
-          <span class="bracket bl"></span><span class="bracket br"></span>
-          <div class="fps-tag" id="fpsTag" hidden>0 FPS</div>
-          <div class="placeholder" id="phScan">
-            <svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M8 22V14a6 6 0 0 1 6-6h8M42 8h8a6 6 0 0 1 6 6v8M56 42v8a6 6 0 0 1-6 6h-8M22 56h-8a6 6 0 0 1-6-6v-8" />
-              <path d="M24 26v4M40 26v4M32 28v8h-3M24 43c4 4 12 4 16 0" />
-            </svg>
-            <p id="phScanText">Tekan <strong>Mula Imbas</strong>. Murid melihat ke kamera satu demi satu atau beberapa orang sekali gus.</p>
-          </div>
-        </div>
-
-        <div class="controls">
-          <button id="btnScan" class="btn btn-primary">Mula Imbas</button>
-          <button id="btnFlipScan" class="btn" disabled>Tukar Kamera</button>
-        </div>
-        <p id="statusScan" class="status-line" role="status">Sedia.</p>
-
-        <div class="summary-card">
-          <div class="ring" aria-hidden="true">
-            <svg viewBox="0 0 72 72">
-              <circle class="ring-bg" cx="36" cy="36" r="30" />
-              <circle id="ringFg" class="ring-fg" cx="36" cy="36" r="30" />
-            </svg>
-            <span id="ringPct">0%</span>
-          </div>
-          <div class="stats">
-            <div class="stat"><b id="cntPresent" class="c-ok">0</b><small>Hadir</small></div>
-            <div class="stat"><b id="cntAbsent" class="c-warn">0</b><small>Belum</small></div>
-            <div class="stat"><b id="cntTotal">0</b><small>Jumlah</small></div>
-          </div>
-        </div>
-
-        <h2 class="section-label">Senarai murid berjaya diimbas</h2>
-        <ul id="attList" class="list"></ul>
-        <p id="attEmpty" class="empty" hidden>Belum ada murid. Buka tab <strong>Murid</strong> untuk menambah senarai.</p>
-
-        <div class="controls">
-          <button id="btnCsv" class="btn">Eksport CSV</button>
-          <button id="btnSend" class="btn btn-tint">Hantar ke Google Sheet</button>
-        </div>
+        <div class="section-heading"><div><p class="eyebrow">SEPANJANG TAHUN</p><h2>12 perjumpaan</h2></div><button id="dashboardSettingsBtn" class="text-button" type="button">Tetapkan tarikh</button></div>
+        <div id="dashboardSessions" class="session-list"></div>
+        <p id="dashboardEmpty" class="empty-state" hidden>Tambah murid dan tetapkan tarikh sesi untuk bermula.</p>
       </section>
 
-      <!-- ============ TAB MURID ============ -->
+      <section id="tab-attendance" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnAttendance" aria-hidden="true">
+        <div class="page-heading"><div><p class="eyebrow">REKOD MANUAL</p><h1>Kehadiran</h1><p class="subheading">Pilih status setiap murid untuk perjumpaan.</p></div></div>
+        <div class="toolbar-card">
+          <label class="field"><span>Perjumpaan</span><select id="attendanceSession" aria-label="Pilih perjumpaan"></select></label>
+          <p class="date-display"><span>Tarikh perjumpaan</span><strong id="attendanceDate">Belum ditetapkan</strong></p>
+        </div>
+        <div class="filter-row">
+          <label class="search-field"><span class="sr-only">Cari nama murid</span><input id="studentSearch" type="search" placeholder="Cari nama murid" autocomplete="off" /></label>
+          <label class="select-filter"><span class="sr-only">Tapis mengikut kelas</span><select id="attendanceClassFilter" aria-label="Tapis mengikut kelas"><option value="">Semua kelas</option></select></label>
+        </div>
+        <div class="attendance-summary"><div><strong id="attendanceProgress">0 / 0</strong><span>status direkod</span></div><div class="progress-track"><span id="attendanceProgressBar"></span></div><button id="markAllPresentBtn" class="text-button" type="button">Tandakan semua hadir</button></div>
+        <div id="attendanceList" class="student-list"></div>
+        <p id="attendanceEmpty" class="empty-state" hidden>Tiada murid dijumpai. Tambah murid atau ubah tapisan.</p>
+        <div class="sticky-actions"><button id="saveAttendanceBtn" class="button button-primary" type="button" disabled>Simpan ke Google Sheets</button><span id="saveHint" class="action-hint">Tandakan semua murid sebelum menyimpan.</span></div>
+      </section>
+
       <section id="tab-students" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnStudents" aria-hidden="true">
-        <div id="listView">
-          <h1 class="large-title">Murid</h1>
-
-          <h2 class="section-label">Tambah murid</h2>
-          <div class="group pad">
-            <p class="muted">Pilih kelas dan tampal senarai nama, satu nama sebaris.</p>
-            <label class="form-row">
-              <span class="form-label">Kelas</span>
-              <input id="addStudentClass" list="studentClassOptions" placeholder="Taip atau pilih kelas" maxlength="60" aria-label="Kelas murid baharu" />
-              <datalist id="studentClassOptions"></datalist>
-            </label>
-            <textarea id="namesInput" rows="5" placeholder="Ali bin Abu&#10;Siti binti Ahmad&#10;..."></textarea>
-            <div class="controls tight">
-              <button id="btnAddNames" class="btn btn-primary">Tambah</button>
-              <button id="btnLoadSheet" class="btn">Dari Sheet</button>
-            </div>
-          </div>
-
-          <div class="group pad">
-            <label class="form-row">
-              <span class="form-label">Tapis kelas</span>
-              <select id="studentClassFilter" aria-label="Pilih kelas untuk senarai murid">
-                <option value="">Semua kelas</option>
-              </select>
-            </label>
-          </div>
-          <div class="section-head">
-            <h2 class="section-label">Senarai murid</h2>
-            <span id="enrolSummary" class="pill">0/0 berdaftar</span>
-          </div>
-          <ul id="stuList" class="list"></ul>
-          <p id="stuEmpty" class="empty">Tiada murid lagi.</p>
+        <div class="page-heading"><div><p class="eyebrow">SENARAI KELAB</p><h1>Murid</h1><p class="subheading">Urus senarai murid yang menyertai kelab.</p></div></div>
+        <div class="content-card">
+          <h2>Tambah murid</h2>
+          <label class="field"><span>Kelas</span><input id="addStudentClass" list="studentClassOptions" placeholder="Contoh: 4 Bestari" maxlength="60" /><datalist id="studentClassOptions"></datalist></label>
+          <label class="field"><span>Nama murid <small>(satu nama setiap baris)</small></span><textarea id="namesInput" rows="4" placeholder="Ali bin Abu&#10;Siti binti Ahmad"></textarea></label>
+          <div class="button-row"><button id="btnAddNames" class="button button-primary" type="button">Tambah ke senarai</button><button id="btnLoadSheet" class="button button-secondary" type="button">Muat dari Sheets</button></div>
         </div>
-
-        <!-- Panel pendaftaran wajah -->
-        <div id="enrolView" hidden>
-          <h1 class="large-title small">Daftar Wajah</h1>
-          <p id="enrolTitle" class="enrol-name">Daftar wajah</p>
-          <p class="muted">Ambil 3 hingga 8 sampel: pandang depan, sedikit ke kiri, sedikit ke kanan, dengan dan tanpa senyuman. Hanya satu wajah dalam bingkai.</p>
-
-          <div class="stage" id="stageEnrol">
-            <video id="vidEnrol" playsinline muted autoplay></video>
-            <canvas id="cvEnrol"></canvas>
-            <div id="enrolCountdown" class="enrol-countdown" aria-live="assertive" hidden></div>
-            <span class="bracket tl"></span><span class="bracket tr"></span>
-            <span class="bracket bl"></span><span class="bracket br"></span>
-            <div class="placeholder" id="phEnrol">
-              <svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">
-                <path d="M8 22V14a6 6 0 0 1 6-6h8M42 8h8a6 6 0 0 1 6 6v8M56 42v8a6 6 0 0 1-6 6h-8M22 56h-8a6 6 0 0 1-6-6v-8" />
-                <path d="M24 26v4M40 26v4M32 28v8h-3M24 43c4 4 12 4 16 0" />
-              </svg>
-              <p>Memulakan kamera...</p>
-            </div>
-          </div>
-          <p id="statusEnrol" class="status-line" role="status"></p>
-          <div class="controls">
-            <button id="btnSample" class="btn btn-primary">Ambil sampel (0)</button>
-            <button id="btnAutoEnrol" class="btn btn-primary">Auto Daftar (5 sampel)</button>
-            <button id="btnFlipEnrol" class="btn">Tukar Kamera</button>
-          </div>
-          <div class="controls">
-            <button id="btnEnrolSave" class="btn btn-tint" disabled>Simpan</button>
-            <button id="btnEnrolReset" class="btn">Ulang</button>
-            <button id="btnEnrolCancel" class="btn btn-danger">Batal</button>
-          </div>
-        </div>
+        <div class="section-heading compact"><div><p class="eyebrow">SENARAI</p><h2>Semua murid <span id="studentCount" class="count-badge">0</span></h2></div><button id="saveStudentsBtn" class="text-button" type="button">Simpan senarai</button></div>
+        <div class="filter-row"><label class="select-filter wide"><span class="sr-only">Tapis senarai murid mengikut kelas</span><select id="studentClassFilter" aria-label="Tapis senarai murid mengikut kelas"><option value="">Semua kelas</option></select></label></div>
+        <div id="studentList" class="student-list"></div>
+        <p id="studentsEmpty" class="empty-state">Belum ada murid. Tambah nama atau muat senarai daripada Google Sheets.</p>
       </section>
 
-      <!-- ============ TAB TETAPAN ============ -->
       <section id="tab-settings" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnSettings" aria-hidden="true">
-        <h1 class="large-title">Tetapan</h1>
-
-        <h2 class="section-label">Ketepatan pengecaman</h2>
-        <div class="group pad">
-          <label class="slider">
-            <span class="slider-head"><span>Kekuatan padanan</span><strong id="sThrVal">0.50</strong></span>
-            <input type="range" id="sThr" min="0.35" max="0.60" step="0.01" value="0.50" />
-            <small class="muted">Nilai kecil = lebih ketat.</small>
-          </label>
-          <div class="hair"></div>
-          <label class="slider">
-            <span class="slider-head"><span>Bingkai pengesahan</span><strong id="sHitsVal">3</strong></span>
-            <input type="range" id="sHits" min="2" max="8" step="1" value="3" />
-            <small class="muted">Lebih tinggi = lebih selamat daripada salah kenal.</small>
-          </label>
+        <div class="page-heading"><div><p class="eyebrow">KONFIGURASI</p><h1>Tetapan</h1><p class="subheading">Tetapkan tarikh dan sambungan data.</p></div></div>
+        <div class="content-card">
+          <div class="section-heading inner"><div><p class="eyebrow">TAKWIM</p><h2>Tarikh perjumpaan</h2></div><span class="count-badge">12 sesi</span></div>
+          <p class="helper-text">Pilih tarikh bagi setiap sesi. Tetapan ini akan disimpan dalam tab <strong>Tetapan</strong> Google Sheets.</p>
+          <div id="sessionDates" class="date-grid"></div>
+          <div class="button-row"><button id="saveDatesBtn" class="button button-primary" type="button">Simpan tarikh ke Sheets</button><button id="loadDatesBtn" class="button button-secondary" type="button">Muat tarikh dari Sheets</button></div>
         </div>
-
-        <h2 class="section-label">Google Sheet</h2>
-        <div class="group">
-          <label class="form-row">
-            <span class="form-label">URL Web App</span>
-            <input type="url" id="sUrl" placeholder="https://script.google.com/..." />
-          </label>
-          <label class="form-row">
-            <span class="form-label">Kod rahsia</span>
-            <input type="text" id="sToken" placeholder="pilihan" autocomplete="off" />
-          </label>
+        <div class="content-card">
+          <div class="section-heading inner"><div><p class="eyebrow">PENYIMPANAN</p><h2>Google Sheets</h2></div><span id="sheetBadge" class="sheet-badge">Belum disahkan</span></div>
+          <p class="helper-text">Masukkan URL Web App Google Apps Script yang disambungkan kepada Google Sheets anda.</p>
+          <label class="field"><span>URL Web App</span><input id="scriptUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="url" /></label>
+          <button id="saveConnectionBtn" class="button button-secondary" type="button">Simpan sambungan</button>
         </div>
-        <p class="footnote">Tampal URL Web App Apps Script (lihat README). Kosongkan jika tidak mahu menggunakannya.</p>
-
-        <h2 class="section-label">Privasi &amp; data</h2>
-        <div class="group pad warn">
-          <ul class="bullets">
-            <li>Gambar murid <strong>tidak disimpan</strong>. Hanya kod angka wajah (128 nombor) disimpan pada peranti ini.</li>
-            <li>Video tidak dihantar ke mana-mana pelayan. Hanya nama, status dan masa hadir dihantar ke Sheet anda jika anda tekan hantar.</li>
-            <li>Tiada pengesanan "hidup" (liveness): foto boleh mengelirukan sistem. Guru perlu memerhati semasa imbasan.</li>
-          </ul>
-        </div>
-        <div class="group">
-          <button id="btnBackup" class="action-row">Sandaran data</button>
-          <button id="btnRestore" class="action-row">Pulihkan sandaran</button>
-          <input id="restoreFile" type="file" accept="application/json,.json" hidden />
-          <button id="btnWipeFaces" class="action-row danger">Padam semua data wajah</button>
-          <button id="btnWipeAll" class="action-row danger">Padam semua data</button>
-        </div>
+        <div class="content-card privacy-card"><h2>Privasi data</h2><p>Aplikasi ini tidak menggunakan kamera atau menyimpan data wajah. Nama murid dan rekod kehadiran disimpan pada peranti ini dan dalam Google Sheets anda.</p></div>
       </section>
     </main>
 
-    <div id="iosHint" class="ios-hint" hidden>
-      Pada iPhone/iPad: tekan <strong>Kongsi</strong> kemudian <strong>Tambah ke Skrin Utama</strong>.
-    </div>
-
     <nav class="tabbar" role="tablist" aria-label="Navigasi utama">
-      <button id="tabBtnScan" class="tab-btn active" data-tab="scan" role="tab" aria-controls="tab-scan" aria-selected="true">
-        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10V7a3 3 0 0 1 3-3h3M18 4h3a3 3 0 0 1 3 3v3M24 18v3a3 3 0 0 1-3 3h-3M10 24H7a3 3 0 0 1-3-3v-3" /><path d="M10.5 11.5v2M17.5 11.5v2M14 12v4h-1.5M10.5 18.5c2 2 5 2 7 0" /></svg>
-        <span>Imbas</span>
-      </button>
-      <button id="tabBtnStudents" class="tab-btn" data-tab="students" data-admin-only hidden role="tab" aria-controls="tab-students" aria-selected="false" tabindex="-1">
-        <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="11" cy="10" r="4" /><path d="M3.5 23c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5" /><path d="M18.5 6.4a4 4 0 0 1 0 7.2M21 16.8c2.2.9 3.5 3 3.5 6" /></svg>
-        <span>Murid</span>
-      </button>
-      <button id="tabBtnSettings" class="tab-btn" data-tab="settings" data-admin-only hidden role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1">
-        <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 8h10M21 8h2M5 20h2M13 20h10" /><circle cx="18" cy="8" r="3" /><circle cx="10" cy="20" r="3" /></svg>
-        <span>Tetapan</span>
-      </button>
+      <button id="tabBtnDashboard" class="tab-btn active" data-tab="dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="true"><span aria-hidden="true">⌂</span><small>Dashboard</small></button>
+      <button id="tabBtnAttendance" class="tab-btn" data-tab="attendance" role="tab" aria-controls="tab-attendance" aria-selected="false" tabindex="-1"><span aria-hidden="true">✓</span><small>Kehadiran</small></button>
+      <button id="tabBtnStudents" class="tab-btn" data-tab="students" role="tab" aria-controls="tab-students" aria-selected="false" tabindex="-1"><span aria-hidden="true">♙</span><small>Murid</small></button>
+      <button id="tabBtnSettings" class="tab-btn" data-tab="settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1"><span aria-hidden="true">⚙</span><small>Tetapan</small></button>
     </nav>
   </div>
-
-  <!-- Log masuk pentadbir -->
-  <div id="adminLogin" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
-    <div class="sheet admin-login-sheet">
-      <div class="sheet-icon" aria-hidden="true">A</div>
-      <h2 id="adminLoginTitle">Log masuk pentadbir</h2>
-      <p id="adminLoginDesc" class="muted">Masukkan PIN pentadbir untuk mengurus murid dan kehadiran manual.</p>
-      <label class="login-field">
-        <span id="adminPinLabel">PIN pentadbir</span>
-        <input id="adminPin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="12" />
-      </label>
-      <label id="adminPinConfirmWrap" class="login-field" hidden>
-        <span>Sahkan PIN</span>
-        <input id="adminPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" minlength="4" maxlength="12" />
-      </label>
-      <p id="adminLoginError" class="login-error" role="alert" hidden></p>
-      <button id="adminLoginBtn" class="btn btn-primary block">Log masuk</button>
-      <button id="adminLoginCancel" class="btn btn-link block" type="button">Kembali ke paparan umum</button>
-    </div>
-  </div>
-
-  <!-- Persetujuan kali pertama -->
-  <div id="consent" class="overlay" hidden>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
-      <div class="sheet-icon" aria-hidden="true">
-        <svg viewBox="0 0 28 28"><path d="M14 3 5 6.5v7c0 5.5 3.6 9.6 9 11.5 5.4-1.9 9-6 9-11.5v-7z" /><path d="m10 14 3 3 5-6" /></svg>
-      </div>
-      <h2 id="consentTitle">Sebelum bermula</h2>
-      <p>Wajah murid ialah <strong>data peribadi sensitif</strong> di bawah Akta Perlindungan Data Peribadi 2010 (PDPA). Pastikan anda telah mendapat kebenaran pihak sekolah dan penjaga murid sebelum mendaftarkan wajah mereka.</p>
-      <p class="muted">Aplikasi ini hanya menyimpan kod angka wajah pada peranti ini, bukan gambar. Anda boleh memadamnya bila-bila masa dalam Tetapan.</p>
-      <label class="check">
-        <input type="checkbox" id="consentCheck" />
-        <span>Saya faham dan telah mendapat kebenaran yang diperlukan.</span>
-      </label>
-      <button id="consentBtn" class="btn btn-primary block" disabled>Teruskan</button>
-    </div>
-  </div>
-
-  <div id="toast" class="toast" hidden></div>
-
-  <script type="module" src="app.js?v=1.4.3"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="app.js?v=2.0.0"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker
-          .register('./sw.js')
-          .then((reg) => {
-            console.log('[PWA] Service Worker didaftarkan:', reg.scope);
-            reg.addEventListener('updatefound', () => {
-              const worker = reg.installing;
-              worker?.addEventListener('statechange', () => {
-                if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-                  window.dispatchEvent(new Event('swupdateavailable'));
-                }
-              });
-            });
-          })
-          .catch((err) => console.warn('[PWA] Pendaftaran SW gagal:', err));
+        navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('[PWA] Pendaftaran SW gagal:', err));
       });
     }
   </script>

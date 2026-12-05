@@ -1,10 +1,9 @@
-/* Service Worker - Hadir Wajah
- * Semua aset (termasuk pustaka AI dan model) dihos tempatan dan di-cache semasa install,
- * jadi aplikasi berfungsi sepenuhnya luar talian selepas larian pertama.
+/* Service Worker - Kelab Kelas Kemahiran al-Quran
+ * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v1.4.9';
-const CACHE = `hadir-wajah-${VERSION}`;
+const VERSION = 'v2.0.1';
+const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [
   './',
@@ -13,17 +12,11 @@ const PRECACHE = [
   './app.js',
   './app-core.js',
   './manifest.json',
+  './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
-  './vendor/face-api.esm.js',
-  './vendor/models/tiny_face_detector_model-weights_manifest.json',
-  './vendor/models/tiny_face_detector_model.bin',
-  './vendor/models/face_landmark_68_tiny_model-weights_manifest.json',
-  './vendor/models/face_landmark_68_tiny_model.bin',
-  './vendor/models/face_recognition_model-weights_manifest.json',
-  './vendor/models/face_recognition_model.bin'
 ];
 
 self.addEventListener('install', (event) => {
@@ -53,13 +46,12 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return; // Google Sheet dll. tidak disentuh
   if (req.headers.has('range')) return;
 
-  // Fail besar & tidak berubah (pustaka, model, ikon): cache-first
-  if (url.pathname.includes('/vendor/') || url.pathname.includes('/icons/')) {
+  // Ikon ialah aset statik yang tidak berubah.
+  if (url.pathname.includes('/icons/')) {
     event.respondWith(cacheFirst(req));
     return;
   }
   // Navigasi dan aset aplikasi utama sentiasa cuba versi terkini dahulu.
-  // Model/ikon kekal cache-first supaya saiz muat turun kekal kecil.
   event.respondWith(networkFirst(req));
 });
 

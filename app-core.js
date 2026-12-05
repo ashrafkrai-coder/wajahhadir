@@ -25,3 +25,15 @@ export function uniqueNames(text, existing = []) {
 export function isValidBackup(data) {
   return Boolean(data && data.app === 'Hadir Wajah' && Array.isArray(data.students) && data.attendance && typeof data.attendance === 'object' && !Array.isArray(data.attendance));
 }
+
+export function normalizeSessions(value) {
+  const sessions = Array.isArray(value) ? value : [];
+  return Array.from({ length: 12 }, (_, index) => {
+    const item = sessions[index];
+    const date = typeof item === 'string' ? item : item && (item.tarikh || item.date);
+    const validDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      && !Number.isNaN(Date.parse(`${date}T00:00:00Z`))
+      && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
+    return { sesi: index + 1, tarikh: validDate ? date : '' };
+  });
+}
