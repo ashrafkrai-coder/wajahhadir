@@ -12,16 +12,36 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
+  <script defer src="auth.js"></script>
   <title>Kehadiran Kelab al-Quran</title>
 </head>
 <body>
-  <div class="app">
+  <main id="authScreen" class="auth-screen">
+    <section class="auth-card" aria-labelledby="authTitle">
+      <div class="auth-logo" aria-hidden="true"></div>
+      <p class="eyebrow">KELAB KELAS KEMAHIRAN</p>
+      <h1 id="authTitle">Selamat datang</h1>
+      <p id="authIntro" class="subheading">Log masuk untuk mengurus kehadiran.</p>
+      <form id="authForm" class="auth-form">
+        <label class="field"><span>E-mel</span><input id="authEmailInput" type="email" autocomplete="email" required maxlength="254" /></label>
+        <label class="field"><span>Kata laluan</span><input id="authPasswordInput" type="password" autocomplete="current-password" required minlength="10" /></label>
+        <button id="authSubmit" class="button button-primary auth-submit" type="submit">Log masuk</button>
+      </form>
+      <p id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></p>
+      <p class="auth-switch"><span id="authSwitchText">Belum ada akaun?</span> <button id="authSwitch" class="text-button" type="button">Daftar e-mel</button></p>
+      <details class="auth-config"><summary>Tetapan sambungan Google Sheets</summary><label class="field"><span>URL Web App Apps Script</span><input id="authScriptUrl" type="url" inputmode="url" autocomplete="url" /></label><button id="saveAuthScriptUrl" class="text-button" type="button">Simpan URL</button></details>
+      <p class="auth-note">Akaun berdaftar berkongsi data kehadiran Google Sheets yang sama.</p>
+    </section>
+  </main>
+  <div class="app" hidden>
     <header class="topbar">
       <a class="brand" href="#dashboard" aria-label="Ke Dashboard">
         <span class="brand-mark" aria-hidden="true">ق</span>
         <span><strong>Kelab al-Quran</strong><small>Kelas Kemahiran</small></span>
       </a>
       <div class="top-actions">
+        <span id="authUserEmail" class="auth-user-email"></span>
+        <button id="logoutBtn" class="text-button" type="button">Log keluar</button>
         <span id="netBadge" class="connection"><span class="connection-dot"></span><span id="netText">Dalam talian</span></span>
         <button id="refreshBtn" class="icon-button" type="button" aria-label="Segar semula data" title="Segar semula">↻</button>
       </div>
@@ -89,7 +109,7 @@
           <label class="field"><span>URL Web App</span><input id="scriptUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="url" /></label>
           <button id="saveConnectionBtn" class="button button-secondary" type="button">Simpan sambungan</button>
         </div>
-        <div class="content-card privacy-card"><h2>Privasi data</h2><p>Aplikasi ini tidak menggunakan kamera atau menyimpan data wajah. Nama murid dan rekod kehadiran disimpan pada peranti ini dan dalam Google Sheets anda.</p></div>
+        <div class="content-card privacy-card"><h2>Privasi data</h2><p>Aplikasi ini tidak menggunakan kamera atau menyimpan data wajah. Data murid dan kehadiran berada dalam Google Sheets; tab Akaun menyimpan salt dan hash kata laluan.</p></div>
       </section>
     </main>
 
@@ -101,7 +121,6 @@
     </nav>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="app.js?v=2.0.0"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

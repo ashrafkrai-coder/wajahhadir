@@ -17,7 +17,11 @@ const SHEET_REKOD = 'Kehadiran';
 const SHEET_SENARAI = 'Senarai';
 const SHEET_LOG = 'Log';
 const SHEET_TETAPAN = 'Tetapan';
+const SHEET_AKAUN = 'Akaun';
+const SHEET_SESI_LOG_MASUK = 'SesiLogMasuk';
 const PREFIX_JADUAL = 'Jadual';
+const ITERASI_KATA_LALUAN = 120000;
+const TEMPOH_SESI_MS = 24 * 60 * 60 * 1000;
 
 const HEADERS = ['Tarikh', 'Sesi', 'Kelas', 'Bil', 'Nama', 'Status', 'Masa', 'Kaedah', 'Dikemas kini', 'ID Murid'];
 const LOG_HEADERS = ['Masa', 'Jenis', 'Tarikh', 'Sesi', 'Kelas', 'Nama', 'Sebelum', 'Selepas', 'Kaedah', 'Catatan'];
@@ -34,6 +38,144 @@ function selamatSheet_(value) {
   let text = String(value == null ? '' : value);
   if (/^[=+@-]/.test(text)) text = "'" + text;
   return text;
+}
+
+function getAkaunSheet_() {
+  return ensureSheet_(SHEET_AKAUN, ['E-mel', 'Salt', 'Hash Kata Laluan', 'Iterasi', 'Dicipta']);
+}
+
+function getSesiLogMasukSheet_() {
+  return ensureSheet_(SHEET_SESI_LOG_MASUK, ['Hash Sesi', 'E-mel', 'Tamat']);
+}
+
+function emailSah_(email) {
+  return /^[A-Z0-9][A-Z0-9._%+-]*@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(String(email || '')) && String(email).length <= 254;
+}
+
+function hashKataLaluan_(password, salt, iterations) {
+  const key = Array.from(Utilities.newBlob(String(password), 'text/plain').getBytes());
+  const saltBytes = Utilities.newBlob(String(salt), 'text/plain').getBytes();
+  const block = Array.from(saltBytes);
+  block.push(0, 0, 0, 1);
+  let u = Array.from(Utilities.computeHmacSha256Signature(block, key));
+  const derived = u.slice();
+  for (let i = 1; i < iterations; i++) {
+    u = Array.from(Utilities.computeHmacSha256Signature(u, key));
+    for (let j = 0; j < derived.length; j++) {
+      const value = derived[j] ^ u[j];
+      derived[j] = value > 127 ? value - 256 : value;
+    }
+  }
+  return 'pbkdf2-sha256$' + Utilities.base64EncodeWebSafe(derived);
+}
+
+function hashSesi_(token) {
+  return 'sha256$' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(token), Utilities.Charset.UTF_8)
+  );
+}
+
+function samaHash_(left, right) {
+  left = String(left); right = String(right);
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+
+function cariAkaun_(email) {
+  const sh = getAkaunSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return null;
+  const rows = sh.getRange(2, 1, last - 1, 5).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]).toLowerCase() === email) return { row: i + 2, data: rows[i] };
+  }
+  return null;
+}
+
+function bersihkanSesiLuput_() {
+  const sh = getSesiLogMasukSheet_();
+  for (let row = sh.getLastRow(); row >= 2; row--) {
+    const expiry = Date.parse(sh.getRange(row, 3).getValue());
+    if (!Number.isFinite(expiry) || expiry <= Date.now()) sh.deleteRow(row);
+  }
+}
+
+function ciptaSesi_(email) {
+  bersihkanSesiLuput_();
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  const expires = new Date(Date.now() + TEMPOH_SESI_MS).toISOString();
+  getSesiLogMasukSheet_().appendRow([hashSesi_(token), email, expires]);
+  return { ok: true, email: email, sessionToken: token, expires: expires };
+}
+
+function daftarAkaun_(emailValue, passwordValue) {
+  const email = String(emailValue || '').trim().toLowerCase();
+  const password = String(passwordValue || '');
+  if (!emailSah_(email)) throw new Error('Masukkan alamat e-mel yang sah.');
+  if (password.length < 10 || password.length > 128) throw new Error('Kata laluan mesti antara 10 hingga 128 aksara.');
+  if (cariAkaun_(email)) throw new Error('E-mel ini sudah berdaftar.');
+  const cache = CacheService.getScriptCache();
+  const registrations = Number(cache.get('register:hour') || 0);
+  if (registrations >= 20) throw new Error('Pendaftaran sementara penuh. Cuba lagi kemudian.');
+  const salt = Utilities.getUuid() + Utilities.getUuid();
+  const hash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
+  getAkaunSheet_().appendRow([email, salt, hash, ITERASI_KATA_LALUAN, new Date().toISOString()]);
+  cache.put('register:hour', String(registrations + 1), 3600);
+  return ciptaSesi_(email);
+}
+
+function hadCubaanLogin_(email) {
+  const cache = CacheService.getScriptCache();
+  const key = 'login:' + hashSesi_(email);
+  const attempts = Number(cache.get(key) || 0);
+  if (attempts >= 5) throw new Error('Terlalu banyak cubaan. Cuba semula dalam 15 minit.');
+  return { cache: cache, key: key, attempts: attempts };
+}
+
+function logMasuk_(emailValue, passwordValue) {
+  const email = String(emailValue || '').trim().toLowerCase();
+  const password = String(passwordValue || '');
+  if (!emailSah_(email) || password.length > 128) throw new Error('E-mel atau kata laluan tidak betul.');
+  const attempts = hadCubaanLogin_(email);
+  const account = cariAkaun_(email);
+  const salt = account ? String(account.data[1]) : 'akaun-tidak-wujud';
+  const iterations = account ? Math.max(10000, Math.min(250000, Number(account.data[3]) || ITERASI_KATA_LALUAN)) : ITERASI_KATA_LALUAN;
+  const actual = hashKataLaluan_(password, salt, iterations);
+  const valid = account && samaHash_(actual, account.data[2]);
+  if (!valid) {
+    attempts.cache.put(attempts.key, String(attempts.attempts + 1), 900);
+    throw new Error('E-mel atau kata laluan tidak betul.');
+  }
+  attempts.cache.remove(attempts.key);
+  return ciptaSesi_(email);
+}
+
+function semakSesi_(tokenValue) {
+  const token = String(tokenValue || '');
+  if (!token || token.length > 256) throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
+  const sh = getSesiLogMasukSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
+  const hash = hashSesi_(token);
+  const match = sh.getRange(2, 1, last - 1, 1).createTextFinder(hash).matchEntireCell(true).findNext();
+  if (!match) throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
+  const row = match.getRow();
+  const values = sh.getRange(row, 2, 1, 2).getValues()[0];
+  if (Date.parse(values[1]) <= Date.now()) {
+    sh.deleteRow(row);
+    throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
+  }
+  return String(values[0]);
+}
+
+function tamatkanSesi_(tokenValue) {
+  const sh = getSesiLogMasukSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return;
+  const match = sh.getRange(2, 1, last - 1, 1).createTextFinder(hashSesi_(tokenValue)).matchEntireCell(true).findNext();
+  if (match) sh.deleteRow(match.getRow());
 }
 
 function getSS_() {
@@ -164,8 +306,10 @@ function sediakan() {
   getLogSheet_();
   getSenaraiSheet_();
   getTetapanSheet_();
+  getAkaunSheet_();
+  getSesiLogMasukSheet_();
   binaSemuaJadual();
-  try { getSS_().toast('Tab Kehadiran, Jadual, Log, Senarai dan Tetapan sedia.', 'Kelab al-Quran', 5); } catch (e) {}
+  try { getSS_().toast('Tab Kehadiran, Jadual, Log, Senarai, Tetapan dan Akaun sedia.', 'Kelab al-Quran', 5); } catch (e) {}
 }
 
 function binaSemuaJadual() {
@@ -317,9 +461,31 @@ function binaJadual_(kelas) {
 /* ---------------- Terima kehadiran ---------------- */
 function doPost(e) {
   const lock = LockService.getScriptLock();
+  let locked = false;
   try {
+    const contents = String(e && e.postData && e.postData.contents || '');
+    if (!contents || contents.length > 100000) throw new Error('Permintaan tidak sah.');
+    const d = JSON.parse(contents);
+
+    if (d.action === 'register' || d.action === 'login') {
+      lock.waitLock(20000);
+      locked = true;
+      return d.action === 'register'
+        ? jsonOut_(daftarAkaun_(d.email, d.password))
+        : jsonOut_(logMasuk_(d.email, d.password));
+    }
+
+    const email = semakSesi_(d.sessionToken);
+    if (d.action === 'auth-check') return jsonOut_({ ok: true, email: email });
+
     lock.waitLock(20000);
-    const d = JSON.parse(e.postData.contents);
+    locked = true;
+    semakSesi_(d.sessionToken);
+    if (d.action === 'logout') {
+      tamatkanSesi_(d.sessionToken);
+      return jsonOut_({ ok: true });
+    }
+    if (!['murid', 'tetapan', 'rekod', 'kehadiran'].includes(d.action)) throw new Error('Aksi tidak dikenali.');
 
     const requestId = String(d.requestId || '').slice(0, 80);
     if (requestId) {
@@ -366,6 +532,7 @@ function doPost(e) {
     }
 
     if (d.action === 'tetapan') {
+      if (!Array.isArray(d.sesi)) return jsonOut_({ ok: true, sesi: bacaTetapan_() });
       if (!Array.isArray(d.sesi) || d.sesi.length !== 12) throw new Error('Tetapan mesti mengandungi 12 sesi');
       const rows = d.sesi.map(function (item, i) {
         const n = Number(item && item.sesi);
@@ -376,6 +543,21 @@ function doPost(e) {
       const sh = getTetapanSheet_();
       sh.getRange(2, 1, 12, 2).setValues(rows);
       return jsonOut_({ ok: true, sesi: bacaTetapan_() });
+    }
+
+    if (d.action === 'rekod') {
+      const sh = getRekodSheet_();
+      const last = sh.getLastRow();
+      const rekod = last < 2 ? [] : sh.getRange(2, 1, last - 1, HEADERS.length).getValues()
+        .filter(function (row) { return row[0] && row[1] && row[4]; })
+        .map(function (row) {
+          return {
+            tarikh: String(row[0] || ''), sesi: String(row[1] || ''), kelas: String(row[2] || ''),
+            bil: Number(row[3]) || 0, nama: String(row[4] || ''), status: String(row[5] || ''),
+            masa: String(row[6] || ''), kaedah: String(row[7] || ''), id: String(row[9] || '')
+          };
+        });
+      return jsonOut_({ ok: true, rekod: rekod });
     }
 
     const tarikh = String(d.tarikh || '');
@@ -459,61 +641,11 @@ function doPost(e) {
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err.message || err) });
   } finally {
-    try { lock.releaseLock(); } catch (x) {}
+    if (locked) try { lock.releaseLock(); } catch (x) {}
   }
 }
 
 /* ---------------- Baca (semakan & senarai murid) ---------------- */
 function doGet(e) {
-  try {
-    const p = (e && e.parameter) || {};
-
-    if (p.action === 'tetapan') {
-      return jsonOut_({ ok: true, sesi: bacaTetapan_() });
-    }
-
-    if (p.action === 'rekod') {
-      const sh = getRekodSheet_();
-      const last = sh.getLastRow();
-      const rekod = last < 2 ? [] : sh.getRange(2, 1, last - 1, HEADERS.length).getValues()
-        .filter(function (row) { return row[0] && row[1] && row[4]; })
-        .map(function (row) {
-          return {
-            tarikh: String(row[0] || ''),
-            sesi: String(row[1] || ''),
-            kelas: String(row[2] || ''),
-            bil: Number(row[3]) || 0,
-            nama: String(row[4] || ''),
-            status: String(row[5] || ''),
-            masa: String(row[6] || ''),
-            kaedah: String(row[7] || ''),
-            id: String(row[9] || '')
-          };
-        });
-      return jsonOut_({ ok: true, rekod: rekod });
-    }
-
-    if (p.action !== 'murid') {
-      // Semakan: buka URL /exec dalam pelayar untuk sahkan sambungan ke Sheet
-      const ss = getSS_();
-      return jsonOut_({
-        ok: true,
-        mesej: 'Kelab Kelas Kemahiran al-Quran aktif',
-        sheet: ss.getName(),
-        tab: ss.getSheets().map(function (s) { return s.getName(); })
-      });
-    }
-
-    const sh = getSenaraiSheet_();
-    const last = sh.getLastRow();
-    if (last < 2) return jsonOut_({ ok: true, murid: [] });
-
-    const rows = sh.getRange(2, 1, last - 1, 3).getValues();
-    const murid = rows
-      .filter(function (r) { return r[0]; })
-      .map(function (r) { return { nama: String(r[0]).trim(), kelas: String(r[1] || '').trim(), id: String(r[2] || '') }; });
-    return jsonOut_({ ok: true, murid: murid });
-  } catch (err) {
-    return jsonOut_({ ok: false, error: String(err.message || err) });
-  }
+  return jsonOut_({ ok: false, error: 'Gunakan aplikasi dan log masuk untuk mengakses data.' });
 }

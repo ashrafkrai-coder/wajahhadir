@@ -1,12 +1,7 @@
 import { escapeHtml, normalizeSessions, uniqueNames } from './app-core.js';
 
 const $ = (id) => document.getElementById(id);
-const STORAGE = {
-  settings: 'hw.settings',
-  students: 'hw.students',
-  attendance: 'hw.att',
-  sessions: 'hw.sessions'
-};
+const STORAGE = { settings: 'hw.settings' };
 const DEFAULTS = {
   scriptUrl: 'https://script.google.com/macros/s/AKfycbyVrq1wK7V2npFU1zhYK6J4oXzzGiN9ZWHi36DZwBQLee4tUXGb8kE9CZpqjZB3mSN74w/exec'
 };
@@ -37,22 +32,9 @@ if (Object.hasOwn(settings, 'token')) {
   store(STORAGE.settings, settings);
 }
 if (!settings.scriptUrl || settings.scriptUrl === PREVIOUS_SCRIPT_URL) settings.scriptUrl = DEFAULTS.scriptUrl;
-let students = load(STORAGE.students, []);
-if (!Array.isArray(students)) students = [];
-let removedBiometricData = false;
-students = students
-  .filter((student) => student && typeof student.nama === 'string' && student.nama.trim())
-  .map((student) => {
-    if (student.d || student._f) removedBiometricData = true;
-    return {
-      id: String(student.id || makeId()),
-      nama: student.nama.trim(),
-      kelas: String(student.kelas || '').trim()
-    };
-  });
-let attendance = load(STORAGE.attendance, {});
-if (!attendance || typeof attendance !== 'object' || Array.isArray(attendance)) attendance = {};
-let sessions = normalizeSessions(load(STORAGE.sessions, []));
+let students = [];
+let attendance = {};
+let sessions = normalizeSessions([]);
 let selectedSession = 0;
 let attendanceClass = '';
 let attendanceQuery = '';
@@ -72,20 +54,6 @@ function normalizeSessionName(value) {
   return match && Number(match[1]) >= 1 && Number(match[1]) <= 12
     ? `Sesi ${Number(match[1])}`
     : '';
-}
-
-function migrateAttendance() {
-  for (const [key, records] of Object.entries(attendance)) {
-    const match = key.match(/(?:^|\|)\s*Sesi\s*(\d{1,2})\s*$/i);
-    if (!match || Number(match[1]) < 1 || Number(match[1]) > 12 || !records || typeof records !== 'object') continue;
-    const targetKey = `Sesi ${Number(match[1])}`;
-    attendance[targetKey] = attendance[targetKey] || {};
-    for (const [id, record] of Object.entries(records)) {
-      attendance[targetKey][id] = record && typeof record === 'object'
-        ? { ...record, status: record.status || 'Hadir' }
-        : { status: 'Hadir', masa: '', kaedah: '' };
-    }
-  }
 }
 
 function showToast(message, type = '') {
@@ -115,17 +83,12 @@ function getEndpoint() {
 
 async function sheetRequest(action, payload) {
   const endpoint = getEndpoint();
-  let response;
-  if (payload) {
-    response = await fetch(endpoint.toString(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ ...payload, action })
-    });
-  } else {
-    endpoint.searchParams.set('action', action);
-    response = await fetch(endpoint.toString());
-  }
+  const sessionToken = await window.appAuth.getSessionToken();
+  const response = await fetch(endpoint.toString(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ ...(payload || {}), action, sessionToken })
+  });
   const text = await response.text();
   let data;
   try {
@@ -133,7 +96,10 @@ async function sheetRequest(action, payload) {
   } catch {
     throw new Error('Respons Google Sheets tidak dapat dibaca. Semak URL Web App dan deployment.');
   }
-  if (!data.ok) throw new Error(data.error || 'Google Sheets menolak permintaan.');
+  if (!data.ok) {
+    if (/sesi log masuk tamat|sesi log masuk tidak sah/i.test(data.error || '')) window.appAuth.expire();
+    throw new Error(data.error || 'Google Sheets menolak permintaan.');
+  }
   return data;
 }
 
@@ -357,9 +323,6 @@ async function syncFromSheet(silent = false) {
     mergeRoster(normalizeRoster(rosterData));
     mergeSheetAttendance(attendanceData.rekod);
     store(STORAGE.settings, settings);
-    store(STORAGE.students, students);
-    store(STORAGE.attendance, attendance);
-    store(STORAGE.sessions, sessions);
     renderAll();
     setSheetStatus('Data berjaya disegerakkan dengan Google Sheets.', 'success');
     if (!silent) showToast('Data Google Sheets berjaya dimuat.', 'success');
@@ -383,7 +346,6 @@ function addStudents() {
     return;
   }
   $('namesInput').value = '';
-  store(STORAGE.students, students);
   renderAll();
   showToast(`${names.length} murid ditambah. Simpan senarai ke Sheets untuk menyegerakannya.`, 'success');
 }
@@ -416,7 +378,6 @@ async function loadStudentsFromSheet() {
     const result = await sheetRequest('murid');
     const rows = normalizeRoster(result);
     const added = mergeRoster(rows);
-    store(STORAGE.students, students);
     renderAll();
     showToast(rows.length ? `${rows.length} murid dimuat (${added} baharu).` : 'Tiada murid dalam tab Senarai.', 'success');
   } catch (error) {
@@ -431,7 +392,6 @@ async function saveDatesToSheet() {
   button.disabled = true;
   try {
     const result = await sheetRequest('tetapan', { sesi: sessions });
-    store(STORAGE.sessions, sessions);
     setSheetStatus('Tarikh perjumpaan berjaya disimpan.', 'success');
     showToast(result.ok ? '12 tarikh perjumpaan disimpan ke Google Sheets.' : 'Tarikh tidak dapat disimpan.', 'success');
   } catch (error) {
@@ -451,7 +411,6 @@ function setStudentStatus(studentId, status) {
     masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
     kaedah: 'manual'
   };
-  store(STORAGE.attendance, attendance);
   renderAttendance();
   renderDashboard();
 }
@@ -553,7 +512,6 @@ $('sessionDates').addEventListener('change', (event) => {
   if (!input) return;
   const index = Number(input.dataset.sessionDate);
   sessions[index] = normalizeSessions(sessions.map((session, i) => i === index ? input.value : session.tarikh))[index];
-  store(STORAGE.sessions, sessions);
   renderSessionSelector();
   renderAttendance();
   renderDashboard();
@@ -585,22 +543,13 @@ window.addEventListener('online', () => {
 window.addEventListener('offline', () => {
   $('netBadge').classList.add('offline');
   $('netText').textContent = 'Luar talian';
-  setSheetStatus('Tiada sambungan internet. Data setempat masih boleh digunakan.', 'error');
+  setSheetStatus('Sambung ke internet untuk memuat dan menyimpan data Google Sheets.', 'error');
 });
 
-function migrateLegacyFaceData() {
-  if (!removedBiometricData) return;
-  store(STORAGE.students, students);
-  showToast('Data wajah lama telah dibuang daripada peranti ini.', 'success');
-}
-
-migrateAttendance();
 $('scriptUrl').value = settings.scriptUrl || '';
 if (!navigator.onLine) {
   $('netBadge').classList.add('offline');
   $('netText').textContent = 'Luar talian';
 }
 renderAll();
-store(STORAGE.sessions, sessions);
-migrateLegacyFaceData();
 syncFromSheet(true);
