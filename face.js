@@ -20,6 +20,7 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
   let samples = [];
   let loopRunning = false;
   let busy = false;
+  let captureBusy = false;
   let hits = new Map();
 
   function setStatus(message, error = false) {
@@ -94,6 +95,9 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
           .withFaceLandmarks(true).withFaceDescriptors();
         canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
         if (mode === 'enrol') {
+          const detection = results.length === 1 ? results[0].detection : null;
+          const ready = detection && detection.score >= 0.6 && detection.box.width >= video.videoWidth * 0.15;
+          $('faceCaptureBtn').disabled = !ready || captureBusy || samples.length >= MAX_SAMPLES;
           setStatus(results.length === 1 ? `Wajah dikesan. Ambil ${MIN_SAMPLES}–${MAX_SAMPLES} sampel dengan pose sedikit berbeza (${samples.length}/${MAX_SAMPLES}).` : results.length > 1 ? 'Pastikan seorang sahaja di hadapan kamera.' : 'Letakkan wajah di hadapan kamera.');
         } else {
           const seen = new Set();
@@ -140,6 +144,7 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
     mode = modeName;
     targetStudent = student;
     samples = [];
+    captureBusy = false;
     hits.clear();
     $('faceDialogTitle').textContent = mode === 'enrol' ? `Daftar wajah: ${student.nama}` : 'Imbas kehadiran';
     $('faceEnrollControls').hidden = mode !== 'enrol';
@@ -162,17 +167,21 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
   }
 
   $('faceCaptureBtn').addEventListener('click', () => {
-    if (samples.length >= MAX_SAMPLES) return;
+    if (samples.length >= MAX_SAMPLES || captureBusy) return;
+    captureBusy = true;
+    $('faceCaptureBtn').disabled = true;
     // Require current stable detection and a single visible face.
     faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
       .withFaceLandmarks(true).withFaceDescriptors().then((results) => {
         if (results.length !== 1 || results[0].detection.score < 0.6 || results[0].detection.box.width < video.videoWidth * 0.15) {
           setStatus('Pastikan hanya satu wajah yang jelas dan cukup dekat.', true);
+          captureBusy = false;
           return;
         }
         const sample = Array.from(results[0].descriptor);
         if (samples.some((saved) => faceapi.euclideanDistance(sample, saved) < 0.08)) {
           setStatus('Sampel terlalu serupa. Tukar sedikit pose atau arah pandangan.', true);
+          captureBusy = false;
           return;
         }
         samples.push(sample.map((value) => Math.round(value * 10000) / 10000));
@@ -180,7 +189,11 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
         $('faceCaptureBtn').disabled = samples.length >= MAX_SAMPLES;
         $('faceSaveBtn').disabled = samples.length < MIN_SAMPLES;
         setStatus(`${samples.length} sampel diambil. ${samples.length < MIN_SAMPLES ? `Perlu sekurang-kurangnya ${MIN_SAMPLES}.` : 'Boleh simpan wajah.'}`);
-      }).catch(() => setStatus('Gagal menangkap sampel. Cuba lagi.', true));
+        captureBusy = false;
+      }).catch(() => {
+        captureBusy = false;
+        setStatus('Gagal menangkap sampel. Cuba lagi.', true);
+      });
   });
 
   $('faceSaveBtn').addEventListener('click', async () => {

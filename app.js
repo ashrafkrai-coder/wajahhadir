@@ -2,7 +2,7 @@ import { escapeHtml, normalizeSessions, uniqueNames } from './app-core.js';
 import { initFaceAttendance } from './face.js';
 
 const $ = (id) => document.getElementById(id);
-const STORAGE = { settings: 'hw.settings' };
+const STORAGE = { settings: 'hw.settings', students: 'hw.students' };
 const DEFAULTS = {
   scriptUrl: 'https://script.google.com/macros/s/AKfycbyVrq1wK7V2npFU1zhYK6J4oXzzGiN9ZWHi36DZwBQLee4tUXGb8kE9CZpqjZB3mSN74w/exec'
 };
@@ -33,7 +33,20 @@ if (Object.hasOwn(settings, 'token')) {
   store(STORAGE.settings, settings);
 }
 if (!settings.scriptUrl || settings.scriptUrl === PREVIOUS_SCRIPT_URL) settings.scriptUrl = DEFAULTS.scriptUrl;
-let students = [];
+function loadStudentCache() {
+  const cached = load(STORAGE.students, []);
+  if (!Array.isArray(cached)) return [];
+  return cached
+    .filter((student) => student && typeof student.nama === 'string' && student.nama.trim())
+    .map((student) => ({
+      id: String(student.id || makeId()),
+      nama: student.nama.trim(),
+      kelas: String(student.kelas || '').trim(),
+      wajah: []
+    }));
+}
+
+let students = loadStudentCache();
 let attendance = {};
 let sessions = normalizeSessions([]);
 let selectedSession = 0;
@@ -257,6 +270,14 @@ function renderAll() {
   renderStudents();
 }
 
+function cacheStudents() {
+  try {
+    localStorage.setItem(STORAGE.students, JSON.stringify(students.map(({ id, nama, kelas }) => ({ id, nama, kelas }))));
+  } catch (error) {
+    console.warn('[Cache] Senarai murid tidak dapat disimpan pada peranti ini:', error);
+  }
+}
+
 function normalizeRoster(data) {
   return (Array.isArray(data.murid) ? data.murid : [])
     .map((item) => typeof item === 'string'
@@ -324,6 +345,7 @@ async function syncFromSheet(silent = false) {
     }
     sessions = normalizeSessions(settingsData.sesi);
     mergeRoster(normalizeRoster(rosterData));
+    cacheStudents();
     mergeSheetAttendance(attendanceData.rekod);
     store(STORAGE.settings, settings);
     renderAll();
@@ -349,6 +371,7 @@ function addStudents() {
     return;
   }
   $('namesInput').value = '';
+  cacheStudents();
   renderAll();
   showToast(`${names.length} murid ditambah. Simpan senarai ke Sheets untuk menyegerakannya.`, 'success');
 }
@@ -381,6 +404,7 @@ async function loadStudentsFromSheet() {
     const result = await sheetRequest('murid');
     const rows = normalizeRoster(result);
     const added = mergeRoster(rows);
+    cacheStudents();
     renderAll();
     showToast(rows.length ? `${rows.length} murid dimuat (${added} baharu).` : 'Tiada murid dalam tab Senarai.', 'success');
   } catch (error) {
@@ -599,6 +623,7 @@ window.addEventListener('offline', () => {
 });
 
 $('scriptUrl').value = settings.scriptUrl || '';
+if (students.length) setSheetStatus(`Senarai setempat dimuat (${students.length} murid). Menyegerakkan Google Sheets…`);
 if (!navigator.onLine) {
   $('netBadge').classList.add('offline');
   $('netText').textContent = 'Luar talian';

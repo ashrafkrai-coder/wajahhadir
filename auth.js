@@ -64,9 +64,9 @@ function setMode(nextMode) {
   message('');
 }
 
-async function showApp(sessionToken, email) {
+async function showApp(sessionToken, email, verifySession = true) {
   try {
-    const result = await api('auth-check', {}, sessionToken);
+    const result = verifySession ? await api('auth-check', {}, sessionToken) : { email };
     sessionStorage.setItem(SESSION_KEY, sessionToken);
     authScreen.hidden = true;
     app.hidden = false;
@@ -74,7 +74,7 @@ async function showApp(sessionToken, email) {
     passwordInput.value = '';
     if (!appStarted) {
       appStarted = true;
-      import('./app.js?v=2.3.0').catch((error) => {
+      import('./app.js?v=2.4.0').catch((error) => {
         console.error('[Auth] Aplikasi gagal dimuat:', error);
         appStarted = false;
         showAuth('Aplikasi tidak dapat dimuat. Muat semula halaman dan cuba lagi.');
@@ -129,7 +129,7 @@ authForm.addEventListener('submit', async (event) => {
       email: emailInput.value.trim().toLowerCase(),
       password: passwordInput.value
     });
-    await showApp(result.sessionToken, result.email);
+    await showApp(result.sessionToken, result.email, false);
   } catch (error) {
     message(friendlyError(error), 'error');
   } finally {
