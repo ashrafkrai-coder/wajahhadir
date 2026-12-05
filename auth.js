@@ -7,7 +7,6 @@ const emailInput = document.getElementById('authEmailInput');
 const passwordInput = document.getElementById('authPasswordInput');
 const authMessage = document.getElementById('authMessage');
 const submitButton = document.getElementById('authSubmit');
-const scriptUrlInput = document.getElementById('authScriptUrl');
 let mode = 'login';
 let appStarted = false;
 
@@ -140,28 +139,7 @@ authForm.addEventListener('submit', async (event) => {
 
 document.getElementById('authSwitch').addEventListener('click', () => setMode(mode === 'signup' ? 'login' : 'signup'));
 document.getElementById('logoutBtn').addEventListener('click', () => window.appAuth.signOut());
-document.getElementById('saveAuthScriptUrl').addEventListener('click', () => {
-  try {
-    const url = scriptUrlInput.value.trim();
-    const endpoint = new URL(url);
-    if (!/^https:\/\/script\.google\.com$/i.test(endpoint.origin)) throw new Error('Gunakan URL Web App Google Apps Script.');
-    endpoint.pathname = endpoint.pathname.replace(/\/dev\/?$/, '/exec');
-    const settings = JSON.parse(localStorage.getItem('hw.settings') || '{}');
-    settings.scriptUrl = endpoint.toString();
-    localStorage.setItem('hw.settings', JSON.stringify(settings));
-    scriptUrlInput.value = endpoint.toString();
-    message('URL sambungan berjaya disimpan.', 'success');
-  } catch (error) {
-    message(error.message || 'URL Web App tidak sah.', 'error');
-  }
-});
-
 (async () => {
-  scriptUrlInput.value = DEFAULT_SCRIPT_URL;
-  try {
-    const settings = JSON.parse(localStorage.getItem('hw.settings') || '{}');
-    if (settings.scriptUrl) scriptUrlInput.value = settings.scriptUrl;
-  } catch {}
   const sessionToken = sessionStorage.getItem(SESSION_KEY);
   if (!sessionToken) return showAuth();
   await showApp(sessionToken);

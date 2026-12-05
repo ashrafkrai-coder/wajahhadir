@@ -7,16 +7,28 @@
   <meta name="description" content="Rekod kehadiran Perjumpaan Kelab Kelas Kemahiran al-Quran." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Kelab al-Quran" />
+  <meta name="apple-mobile-web-app-title" content="KKQ" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
   <script defer src="auth.js"></script>
-  <title>Kehadiran Kelab al-Quran</title>
+  <title>Kehadiran Kelab Kelas Kemahiran al-Quran (KKQ)</title>
 </head>
 <body>
   <main id="authScreen" class="auth-screen">
+    <section class="auth-showcase" aria-label="Pengenalan Kelab Kelas Kemahiran al-Quran (KKQ)">
+      <a class="auth-brand" href="#" aria-label="Kelab Kelas Kemahiran al-Quran (KKQ)">
+        <span class="auth-brand-mark" aria-hidden="true"></span>
+        <span><strong>Kelab Kelas Kemahiran al-Quran (KKQ)</strong></span>
+      </a>
+      <div class="showcase-copy">
+        <p class="showcase-kicker"><span></span> PENGURUSAN KEHADIRAN</p>
+        <h2>Setiap perjumpaan,<br /><em>lebih teratur.</em></h2>
+        <p>Urus rekod kehadiran dan perkembangan kelab dalam satu ruang yang mudah digunakan.</p>
+      </div>
+      <div class="showcase-footer"><span class="showcase-symbol" aria-hidden="true">✦</span><span>Rekod tersusun. Perhatian lebih bermakna.</span></div>
+    </section>
     <section class="auth-card" aria-labelledby="authTitle">
       <div class="auth-logo" aria-hidden="true"></div>
       <p class="eyebrow">KELAB KELAS KEMAHIRAN</p>
@@ -29,15 +41,13 @@
       </form>
       <p id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></p>
       <p class="auth-switch"><span id="authSwitchText">Belum ada akaun?</span> <button id="authSwitch" class="text-button" type="button">Daftar e-mel</button></p>
-      <details class="auth-config"><summary>Tetapan sambungan Google Sheets</summary><label class="field"><span>URL Web App Apps Script</span><input id="authScriptUrl" type="url" inputmode="url" autocomplete="url" /></label><button id="saveAuthScriptUrl" class="text-button" type="button">Simpan URL</button></details>
-      <p class="auth-note">Akaun berdaftar berkongsi data kehadiran Google Sheets yang sama.</p>
     </section>
   </main>
   <div class="app" hidden>
     <header class="topbar">
       <a class="brand" href="#dashboard" aria-label="Ke Dashboard">
         <span class="brand-mark" aria-hidden="true">ق</span>
-        <span><strong>Kelab al-Quran</strong><small>Kelas Kemahiran</small></span>
+        <span><strong>Kelab Kelas Kemahiran al-Quran (KKQ)</strong></span>
       </a>
       <div class="top-actions">
         <span id="authUserEmail" class="auth-user-email"></span>
