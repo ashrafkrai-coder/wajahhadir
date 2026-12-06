@@ -2,12 +2,25 @@
 <html lang="ms">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <!-- Penambahbaikan 1: interactive-widget mengurus ruang skrin apabila papan kekunci mudah alih muncul -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  
+  <!-- Penambahbaikan 2: Menyokong mod gelap/terang sistem operasi secara automatik -->
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#f5f7f4" />
   <meta name="description" content="Rekod kehadiran Perjumpaan Kelab Kelas Kemahiran al-Quran." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="KKQ" />
+  
+  <!-- Penambahbaikan 3: Content Security Policy (CSP) untuk mengelakkan serangan XSS -->
+  <!-- NOTA: Tambahkan domain CDN (cth: https://cdn.jsdelivr.net) ke dalam script-src jika anda memuat pustaka luar seperti face-api.js -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://script.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; media-src 'self' blob:; img-src 'self' data: blob:;" />
+
+  <!-- Penambahbaikan 4: Preconnect untuk mempercepatkan sambungan ke pelayan Google -->
+  <link rel="preconnect" href="https://script.google.com" crossorigin />
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -16,6 +29,14 @@
   <title>Kehadiran Kelab Kelas Kemahiran al-Quran (KKQ)</title>
 </head>
 <body>
+  <!-- Penambahbaikan 5: Fallback mesra pengguna jika JavaScript dilumpuhkan -->
+  <noscript>
+    <div style="padding: 2rem; text-align: center; font-family: system-ui, sans-serif; color: #333; background: #fff; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+      <h1 style="font-size: 1.5rem; margin-bottom: 1rem;">JavaScript diperlukan</h1>
+      <p style="max-width: 400px; line-height: 1.6;">Sila dayakan JavaScript dalam pelayar anda untuk menggunakan aplikasi Pengurusan Kehadiran KKQ. Aplikasi ini tidak dapat berfungsi tanpanya.</p>
+    </div>
+  </noscript>
+
   <main id="authScreen" class="auth-screen">
     <section class="auth-showcase" aria-label="Pengenalan Kelab Kelas Kemahiran al-Quran (KKQ)">
       <a class="auth-brand" href="#" aria-label="Kelab Kelas Kemahiran al-Quran (KKQ)">
@@ -29,20 +50,35 @@
       </div>
       <div class="showcase-footer"><span class="showcase-symbol" aria-hidden="true">✦</span><span>Rekod tersusun. Perhatian lebih bermakna.</span></div>
     </section>
+    
     <section class="auth-card" aria-labelledby="authTitle">
       <div class="auth-logo" aria-hidden="true"></div>
       <p class="eyebrow">KELAB KELAS KEMAHIRAN</p>
       <h1 id="authTitle">Selamat datang</h1>
       <p id="authIntro" class="subheading">Log masuk untuk mengurus kehadiran.</p>
-      <form id="authForm" class="auth-form">
-        <label class="field"><span>E-mel</span><input id="authEmailInput" type="email" autocomplete="email" required maxlength="254" /></label>
-        <label class="field"><span>Kata laluan</span><input id="authPasswordInput" type="password" autocomplete="current-password" required minlength="10" /></label>
+      
+      <form id="authForm" class="auth-form" novalidate>
+        <!-- Penambahbaikan 6: Atribut 'for' yang eksplisit dipadankan dengan 'id' input -->
+        <label class="field" for="authEmailInput">
+          <span>E-mel</span>
+          <input id="authEmailInput" type="email" autocomplete="email" required maxlength="254" />
+        </label>
+        
+        <!-- Penambahbaikan 7: aria-describedby dan aria-invalid untuk pengurusan ralat yang lebih baik -->
+        <label class="field" for="authPasswordInput">
+          <span>Kata laluan</span>
+          <input id="authPasswordInput" type="password" autocomplete="current-password" required minlength="10" aria-invalid="false" aria-describedby="passwordHelp" />
+        </label>
+        <small id="passwordHelp" class="helper-text" style="color: #666; font-size: 0.85rem; margin-top: -0.5rem; display: block;">Minimum 10 aksara.</small>
+        
         <button id="authSubmit" class="button button-primary auth-submit" type="submit">Log masuk</button>
       </form>
+      
       <p id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></p>
       <p class="auth-switch"><span id="authSwitchText">Belum ada akaun?</span> <button id="authSwitch" class="text-button" type="button">Daftar e-mel</button></p>
     </section>
   </main>
+
   <div class="app" hidden>
     <header class="topbar">
       <a class="brand" href="#dashboard" aria-label="Ke Dashboard">
@@ -58,11 +94,12 @@
     </header>
 
     <main class="main">
+      <!-- Tab Aktif: Tiada atribut inert -->
       <section id="tab-dashboard" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnDashboard">
         <div class="page-heading">
           <div><p class="eyebrow">RINGKASAN</p><h1>Dashboard</h1><p class="subheading">Pantau kehadiran setiap perjumpaan.</p></div>
         </div>
-        <p id="sheetStatus" class="notice" role="status">Menyambung ke Google Sheets…</p>
+        <p id="sheetStatus" class="notice" role="status" aria-live="polite">Menyambung ke Google Sheets…</p>
         <div class="metrics" aria-label="Ringkasan kehadiran">
           <article class="metric-card"><span class="metric-icon green" aria-hidden="true">✓</span><div><span class="metric-label">Murid berdaftar</span><strong id="metricStudents">0</strong></div></article>
           <article class="metric-card"><span class="metric-icon blue" aria-hidden="true">▦</span><div><span class="metric-label">Sesi bertarikh</span><strong id="metricDated">0 <small>/ 12</small></strong></div></article>
@@ -75,10 +112,17 @@
         <p id="dashboardEmpty" class="empty-state" hidden>Tambah murid dan tetapkan tarikh sesi untuk bermula.</p>
       </section>
 
-      <section id="tab-attendance" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnAttendance" aria-hidden="true">
+      <!-- Tab Tidak Aktif: Menggunakan inert untuk menghalang interaksi keyboard/pembaca skrin -->
+      <section id="tab-attendance" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnAttendance" aria-hidden="true" inert>
         <div class="page-heading"><div><p class="eyebrow">REKOD KEHADIRAN</p><h1>Kehadiran</h1><p class="subheading">Imbas wajah atau pilih status setiap murid.</p></div><button id="faceScanBtn" class="button button-primary" type="button">Imbas wajah</button></div>
         <div class="toolbar-card">
-          <label class="field"><span>Perjumpaan</span><select id="attendanceSession" aria-label="Pilih perjumpaan"></select></label>
+          <!-- Penambahbaikan 8: Pilihan lalai yang jelas dan wajib dipilih -->
+          <label class="field" for="attendanceSession">
+            <span>Perjumpaan</span>
+            <select id="attendanceSession" aria-label="Pilih perjumpaan" required>
+              <option value="" disabled selected>-- Pilih sesi perjumpaan --</option>
+            </select>
+          </label>
           <p class="date-display"><span>Tarikh perjumpaan</span><strong id="attendanceDate">Belum ditetapkan</strong></p>
         </div>
         <div class="filter-row">
@@ -91,12 +135,20 @@
         <div class="sticky-actions"><button id="saveAttendanceBtn" class="button button-primary" type="button" disabled>Simpan ke Google Sheets</button><span id="saveHint" class="action-hint">Tandakan semua murid sebelum menyimpan.</span></div>
       </section>
 
-      <section id="tab-students" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnStudents" aria-hidden="true">
+      <section id="tab-students" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnStudents" aria-hidden="true" inert>
         <div class="page-heading"><div><p class="eyebrow">SENARAI KELAB</p><h1>Murid</h1><p class="subheading">Urus senarai murid yang menyertai kelab.</p></div></div>
         <div class="content-card">
           <h2>Tambah murid</h2>
-          <label class="field"><span>Kelas</span><input id="addStudentClass" list="studentClassOptions" placeholder="Contoh: 4 Bestari" maxlength="60" /><datalist id="studentClassOptions"></datalist></label>
-          <label class="field"><span>Nama murid <small>(satu nama setiap baris)</small></span><textarea id="namesInput" rows="4" placeholder="Ali bin Abu&#10;Siti binti Ahmad"></textarea></label>
+          <!-- Penambahbaikan 9: spellcheck="false" mengelakkan garisan merah pada nama Melayu -->
+          <label class="field" for="addStudentClass">
+            <span>Kelas</span>
+            <input id="addStudentClass" list="studentClassOptions" placeholder="Contoh: 4 Bestari" maxlength="60" autocomplete="off" />
+          </label>
+          <label class="field" for="namesInput">
+            <span>Nama murid <small>(satu nama setiap baris)</small></span>
+            <textarea id="namesInput" rows="4" placeholder="Ali bin Abu&#10;Siti binti Ahmad" autocomplete="off" spellcheck="false"></textarea>
+          </label>
+          <datalist id="studentClassOptions"></datalist>
           <div class="button-row"><button id="btnAddNames" class="button button-primary" type="button">Tambah ke senarai</button><button id="btnLoadSheet" class="button button-secondary" type="button">Muat dari Sheets</button></div>
         </div>
         <div class="section-heading compact"><div><p class="eyebrow">SENARAI</p><h2>Semua murid <span id="studentCount" class="count-badge">0</span></h2></div><button id="saveStudentsBtn" class="text-button" type="button">Simpan senarai</button></div>
@@ -105,7 +157,7 @@
         <p id="studentsEmpty" class="empty-state">Belum ada murid. Tambah nama atau muat senarai daripada Google Sheets.</p>
       </section>
 
-      <section id="tab-settings" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnSettings" aria-hidden="true">
+      <section id="tab-settings" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnSettings" aria-hidden="true" inert>
         <div class="page-heading"><div><p class="eyebrow">KONFIGURASI</p><h1>Tetapan</h1><p class="subheading">Tetapkan tarikh dan sambungan data.</p></div></div>
         <div class="content-card">
           <div class="section-heading inner"><div><p class="eyebrow">TAKWIM</p><h2>Tarikh perjumpaan</h2></div><span class="count-badge">12 sesi</span></div>
@@ -116,10 +168,16 @@
         <div class="content-card">
           <div class="section-heading inner"><div><p class="eyebrow">PENYIMPANAN</p><h2>Google Sheets</h2></div><span id="sheetBadge" class="sheet-badge">Belum disahkan</span></div>
           <p class="helper-text">Masukkan URL Web App Google Apps Script yang disambungkan kepada Google Sheets anda.</p>
-          <label class="field"><span>URL Web App</span><input id="scriptUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="url" /></label>
+          <label class="field" for="scriptUrl">
+            <span>URL Web App</span>
+            <input id="scriptUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="url" />
+          </label>
           <button id="saveConnectionBtn" class="button button-secondary" type="button">Simpan sambungan</button>
         </div>
-        <div class="content-card privacy-card"><h2>Data wajah dan privasi</h2><p>Aplikasi memproses video kamera pada peranti dan hanya menyimpan templat angka wajah (bukan foto) dalam lajur D tab <strong>Senarai</strong> Google Sheets. Semua akaun berdaftar berkongsi data Sheet. Dapatkan kebenaran sekolah dan penjaga sebelum mendaftarkan wajah. Sistem tidak mengesan foto atau video palsu.</p></div>
+        <div class="content-card privacy-card">
+          <h2>Data wajah dan privasi</h2>
+          <p>Aplikasi memproses video kamera pada peranti dan hanya menyimpan templat angka wajah (bukan foto) dalam lajur D tab <strong>Senarai</strong> Google Sheets. Semua akaun berdaftar berkongsi data Sheet. Dapatkan kebenaran sekolah dan penjaga sebelum mendaftarkan wajah. Sistem tidak mengesan foto atau video palsu.</p>
+        </div>
       </section>
     </main>
 
@@ -130,21 +188,51 @@
       <button id="tabBtnSettings" class="tab-btn" data-tab="settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1"><span aria-hidden="true">⚙</span><small>Tetapan</small></button>
     </nav>
   </div>
+
   <dialog id="faceDialog" class="face-dialog" aria-labelledby="faceDialogTitle">
-    <div class="face-dialog-head"><div><p class="eyebrow">PENGECAMAN WAJAH</p><h2 id="faceDialogTitle">Imbas kehadiran</h2></div><button id="faceDialogClose" class="icon-button" type="button" aria-label="Tutup kamera">×</button></div>
-    <div class="face-stage"><video id="faceVideo" playsinline muted autoplay></video><canvas id="faceCanvas"></canvas></div>
+    <div class="face-dialog-head">
+      <div><p class="eyebrow">PENGECAMAN WAJAH</p><h2 id="faceDialogTitle">Imbas kehadiran</h2></div>
+      <button id="faceDialogClose" class="icon-button" type="button" aria-label="Tutup kamera">×</button>
+    </div>
+    
+    <div class="face-stage">
+      <!-- Penambahbaikan 10: aria-hidden pada media visual supaya pembaca skrin fokus pada teks status -->
+      <video id="faceVideo" playsinline muted autoplay aria-hidden="true"></video>
+      <canvas id="faceCanvas" aria-hidden="true"></canvas>
+    </div>
+    
     <p id="faceStatus" class="notice" role="status" aria-live="polite">Sedia.</p>
     <p id="faceScanNotice" class="helper-text">Lihat kamera seorang demi seorang. Selepas padanan stabil, status mereka ditandakan hadir. Tekan Selesai imbas untuk menandakan murid yang tidak dikesan sebagai tidak hadir, kemudian semak dan simpan rekod.</p>
+    
+    <!-- Penambahbaikan 11: Kotak semak persetujuan privasi eksplisit (PDPA/Etika) -->
+    <label class="consent-checkbox" style="display: flex; align-items: flex-start; gap: 8px; margin: 1rem 0; font-size: 0.9rem; color: #444;">
+      <input type="checkbox" id="faceConsentCheck" required style="margin-top: 4px; accent-color: #2563eb;" />
+      <span>Saya mengesahkan bahawa kebenaran bertulis daripada pihak sekolah dan penjaga murid telah diperoleh untuk pemprosesan data biometrik ini.</span>
+    </label>
+
     <div id="faceScanControls" class="button-row"><button id="faceFinishScanBtn" class="button button-secondary" type="button">Selesai imbas</button></div>
-    <div id="faceEnrollControls" class="button-row" hidden><button id="faceCaptureBtn" class="button button-secondary" type="button">Ambil sampel (0)</button><button id="faceSaveBtn" class="button button-primary" type="button" disabled>Simpan templat wajah</button></div>
-    <p class="face-consent-note">Pastikan kebenaran sekolah dan penjaga telah diperoleh. Kamera akan berhenti apabila tetingkap ditutup.</p>
+    <div id="faceEnrollControls" class="button-row" hidden>
+      <button id="faceCaptureBtn" class="button button-secondary" type="button">Ambil sampel (0)</button>
+      <button id="faceSaveBtn" class="button button-primary" type="button" disabled>Simpan templat wajah</button>
+    </div>
+    <p class="face-consent-note" style="font-size: 0.8rem; color: #666; margin-top: 1rem;">Kamera akan berhenti sepenuhnya apabila tetingkap ini ditutup.</p>
   </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
   <script>
+    // Penambahbaikan 12: Pengurusan Service Worker yang lebih robust dengan log dan pengesanan mod PWA
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('[PWA] Pendaftaran SW gagal:', err));
+        navigator.serviceWorker.register('./sw.js')
+          .then(registration => console.log('[PWA] Service Worker berjaya didaftar:', registration.scope))
+          .catch(err => console.warn('[PWA] Pendaftaran Service Worker gagal:', err));
       });
+    }
+    
+    // Mengesan jika aplikasi dijalankan sebagai PWA yang dipasang (standalone)
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+      document.body.classList.add('pwa-installed');
     }
   </script>
 </body>
