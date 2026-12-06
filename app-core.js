@@ -1,39 +1,110 @@
+/**
+ * Mengescaped aksara HTML untuk mencegah serangan Cross-Site Scripting (XSS).
+ * @param {any} value - Nilai yang ingin diescaped.
+ * @returns {string} String yang telah diescaped dengan selamat.
+ */
 export function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  // Penambahbaikan 1: Kendalikan null/undefined secara eksplisit supaya tidak menjadi string "null" atau "undefined"
+  if (value == null) return '';
+  
+  return String(value).replace(/[&<>"']/g, (char) => {
+    return {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[char];
+  });
 }
 
+/**
+ * Memformat nilai untuk sel CSV dengan selamat, mencegah serangan Formula Injection (CVE).
+ * @param {any} value - Nilai yang ingin diformat.
+ * @returns {string} String yang diformat untuk CSV.
+ */
 export function csvCell(value) {
-  let text = String(value);
-  if (/^[=+@-]/.test(text)) text = "'" + text;
+  let text = String(value ?? ''); // Penambahbaikan 2: Nullish coalescing untuk keselamatan
+  
+  // Mencegah Formula Injection: Jika bermula dengan =, +, @, atau -, awali dengan petikan tunggal
+  // Ini menghalang pelaksanaan formula berbahaya (cth: =cmd|' /C calc'!A0) dalam Excel/Sheets
+  if (/^[=+@-]/.test(text)) {
+    text = "'" + text;
+  }
+  
+  // Escape petikan berganda dan bungkus keseluruhan nilai dalam petikan berganda
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+/**
+ * Mengekstrak dan menapis nama unik daripada senarai berbilang baris, 
+ * mengabaikan nombor senarai (cth: "1. Ali" -> "Ali") dan nama yang sudah wujud.
+ * @param {string} text - Teks input berbilang baris.
+ * @param {string[]} existing - Senarai nama yang sudah wujud untuk dielakkan.
+ * @returns {string[]} Senarai nama unik yang telah dibersihkan.
+ */
 export function uniqueNames(text, existing = []) {
-  const seen = new Set(existing.map((name) => String(name).trim().toLocaleLowerCase()));
+  // Penambahbaikan 3: Gunakan 'ms' locale untuk perbandingan kes yang lebih tepat dengan nama Melayu
+  const seen = new Set(existing.map((name) => String(name).trim().toLocaleLowerCase('ms')));
   const result = [];
+  
   for (const raw of String(text).split(/\r?\n/)) {
+    // Buang nombor senarai di awal (cth: "1.", "2)", "3 -") dan ruang kosong
     const name = raw.replace(/^\s*\d+[.)\-\s]+/, '').trim();
-    const key = name.toLocaleLowerCase();
+    const key = name.toLocaleLowerCase('ms');
+    
     if (name && !seen.has(key)) {
       seen.add(key);
       result.push(name);
     }
   }
+  
   return result;
 }
 
+/**
+ * Mengesahkan struktur data sandaran (backup) sebelum pemulihan.
+ * @param {any} data - Objek data yang ingin disahkan.
+ * @returns {boolean} True jika struktur data sah, false jika sebaliknya.
+ */
 export function isValidBackup(data) {
-  return Boolean(data && data.app === 'Hadir Wajah' && Array.isArray(data.students) && data.attendance && typeof data.attendance === 'object' && !Array.isArray(data.attendance));
+  return Boolean(
+    data && 
+    data.app === 'Hadir Wajah' && 
+    Array.isArray(data.students) && 
+    data.attendance && 
+    typeof data.attendance === 'object' && 
+    !Array.isArray(data.attendance)
+  );
 }
 
+/**
+ * Menormalisasi data sesi kepada format piawai 12 sesi dengan pengesahan tarikh yang ketat.
+ * @param {any} value - Data sesi input (boleh jadi array objek atau array string).
+ * @returns {Array<{sesi: number, tarikh: string}>} Array 12 objek sesi yang dinormalisasi.
+ */
 export function normalizeSessions(value) {
   const sessions = Array.isArray(value) ? value : [];
+  
   return Array.from({ length: 12 }, (_, index) => {
     const item = sessions[index];
-    const date = typeof item === 'string' ? item : item && (item.tarikh || item.date);
-    const validDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
-      && !Number.isNaN(Date.parse(`${date}T00:00:00Z`))
-      && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
-    return { sesi: index + 1, tarikh: validDate ? date : '' };
+    // Sokong kedua-dua format: string terus atau objek dengan 'tarikh'/'date'
+    const date = typeof item === 'string' ? item : (item && (item.tarikh || item.date));
+    
+    // Penambahbaikan 4: Pengesahan tarikh yang lebih ringkas tetapi ketat
+    // Memastikan format YYYY-MM-DD dan tarikh tersebut benar-benar wujud (cth: menolak 2023-02-29)
+    let validDate = '';
+    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const d = new Date(`${date}T00:00:00Z`);
+      // Semak jika tarikh adalah sah dan tidak berubah selepas diproses (mencegah anjakan zon masa)
+      if (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date) {
+        validDate = date;
+      }
+    }
+    
+    return { 
+      sesi: index + 1, 
+      tarikh: validDate 
+    };
   });
 }
