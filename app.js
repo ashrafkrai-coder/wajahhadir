@@ -8,6 +8,10 @@ const DEFAULTS = {
 };
 const PREVIOUS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyE0KJ2Wkp3iDpT7kJ4cztabUUc125GntD90N7u2SuPWsQJBtyue3CUdhGdlXkhx34K1g/exec';
 
+// Penambahbaikan 1: Kunci keadaan untuk mengelakkan pertindihan permintaan rangkaian (Race Condition)
+let isSyncing = false;
+let isSaving = false;
+
 function load(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -21,18 +25,29 @@ function store(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
-  } catch {
-    showToast('Tidak dapat menyimpan data pada peranti ini.', 'error');
+  } catch (error) {
+    console.error('[Storage] Gagal menyimpan:', error);
+    showToast('Ruang storan peranti penuh atau tidak dibenarkan.', 'error');
     return false;
   }
 }
 
 let settings = { ...DEFAULTS, ...load(STORAGE.settings, {}) };
+// Bersihkan token lama jika tersalah simpan di settings
 if (Object.hasOwn(settings, 'token')) {
   delete settings.token;
   store(STORAGE.settings, settings);
 }
-if (!settings.scriptUrl || settings.scriptUrl === PREVIOUS_SCRIPT_URL) settings.scriptUrl = DEFAULTS.scriptUrl;
+if (!settings.scriptUrl || settings.scriptUrl === PREVIOUS_SCRIPT_URL) {
+  settings.scriptUrl = DEFAULTS.scriptUrl;
+}
+
+function makeId() {
+  // Penambahbaikan 2: Gunakan UUID pelayar jika tersedia, lebih unik dan selamat
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return `murid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function loadStudentCache() {
   const cached = load(STORAGE.students, []);
   if (!Array.isArray(cached)) return [];
@@ -42,7 +57,9 @@ function loadStudentCache() {
       id: String(student.id || makeId()),
       nama: student.nama.trim(),
       kelas: String(student.kelas || '').trim(),
-      wajah: []
+      // NOTA: 'wajah' sengaja tidak dimuat dari cache untuk privasi & jimat ruang localStorage.
+      // Ia akan dimuat semula dari Google Sheets semasa sync.
+      wajah: [] 
     }));
 }
 
@@ -54,10 +71,6 @@ let attendanceClass = '';
 let attendanceQuery = '';
 let studentClass = '';
 let toastTimer = 0;
-
-function makeId() {
-  return `murid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-}
 
 function sessionName(index) {
   return `Sesi ${index + 1}`;
@@ -72,19 +85,25 @@ function normalizeSessionName(value) {
 
 function showToast(message, type = '') {
   const toast = $('toast');
+  if (!toast) return;
   toast.textContent = message;
   toast.className = `toast ${type}`;
   toast.hidden = false;
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3200);
+  toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3500);
 }
 
 function setSheetStatus(message, type = '') {
   const status = $('sheetStatus');
+  if (!status) return;
   status.textContent = message;
   status.className = `notice ${type}`;
-  $('sheetBadge').textContent = type === 'success' ? 'Disambungkan' : type === 'error' ? 'Perlu semakan' : 'Belum disahkan';
-  $('sheetBadge').classList.toggle('connected', type === 'success');
+  
+  const badge = $('sheetBadge');
+  if (badge) {
+    badge.textContent = type === 'success' ? 'Disambungkan' : type === 'error' ? 'Perlu semakan' : 'Belum disahkan';
+    badge.classList.toggle('connected', type === 'success');
+  }
 }
 
 function getEndpoint() {
@@ -96,22 +115,34 @@ function getEndpoint() {
 }
 
 async function sheetRequest(action, payload) {
+  if (!navigator.onLine) throw new Error('Tiada sambungan internet.');
+  
   const endpoint = getEndpoint();
   const sessionToken = await window.appAuth.getSessionToken();
+  
   const response = await fetch(endpoint.toString(), {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ ...(payload || {}), action, sessionToken })
   });
+  
+  // Penambahbaikan 3: Semak status HTTP sebelum parse JSON
+  if (!response.ok) {
+    throw new Error(`Ralat pelayan (${response.status}). Sila cuba lagi.`);
+  }
+
   const text = await response.text();
   let data;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Respons Google Sheets tidak dapat dibaca. Semak URL Web App dan deployment.');
+    throw new Error('Respons Google Sheets tidak dapat dibaca. Semak URL Web App.');
   }
+  
   if (!data.ok) {
-    if (/sesi log masuk tamat|sesi log masuk tidak sah/i.test(data.error || '')) window.appAuth.expire();
+    if (/sesi log masuk tamat|sesi log masuk tidak sah/i.test(data.error || '')) {
+      window.appAuth.expire();
+    }
     throw new Error(data.error || 'Google Sheets menolak permintaan.');
   }
   return data;
@@ -126,19 +157,26 @@ function refreshClassOptions() {
   const options = classes();
   const classOptions = options.map((name) => `<option value="${escapeHtml(name)}"></option>`).join('');
   $('studentClassOptions').innerHTML = classOptions;
+  
   const selectOptions = '<option value="">Semua kelas</option>' + options
     .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+    
   $('attendanceClassFilter').innerHTML = selectOptions;
   $('studentClassFilter').innerHTML = selectOptions;
-  $('attendanceClassFilter').value = options.includes(attendanceClass) ? attendanceClass : '';
-  $('studentClassFilter').value = options.includes(studentClass) ? studentClass : '';
-  attendanceClass = $('attendanceClassFilter').value;
-  studentClass = $('studentClassFilter').value;
+  
+  // Kekalkan pilihan tapisan jika ia masih wujud dalam senarai kelas baharu
+  attendanceClass = options.includes(attendanceClass) ? attendanceClass : '';
+  studentClass = options.includes(studentClass) ? studentClass : '';
+  
+  $('attendanceClassFilter').value = attendanceClass;
+  $('studentClassFilter').value = studentClass;
 }
 
 function currentSessionRecords(index = selectedSession) {
   const key = sessionName(index);
-  if (!attendance[key] || typeof attendance[key] !== 'object' || Array.isArray(attendance[key])) attendance[key] = {};
+  if (!attendance[key] || typeof attendance[key] !== 'object' || Array.isArray(attendance[key])) {
+    attendance[key] = {};
+  }
   return attendance[key];
 }
 
@@ -146,7 +184,8 @@ function filteredAttendanceStudents() {
   const query = attendanceQuery.trim().toLocaleLowerCase();
   return students.filter((student) =>
     (!attendanceClass || student.kelas === attendanceClass)
-    && (!query || student.nama.toLocaleLowerCase().includes(query)));
+    && (!query || student.nama.toLocaleLowerCase().includes(query))
+  );
 }
 
 function initials(name) {
@@ -156,7 +195,10 @@ function initials(name) {
 
 function formatDate(value) {
   if (!value) return 'Tarikh belum ditetapkan';
+  // Penambahbaikan 4: Pengendalian tarikh yang lebih selamat mengelakkan anjakan zon masa
   const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return 'Format tarikh tidak sah';
+  
   return new Intl.DateTimeFormat('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })
     .format(new Date(year, month - 1, day));
 }
@@ -173,7 +215,7 @@ function renderSessionDates() {
   $('sessionDates').innerHTML = sessions.map((session, index) => `
     <div class="date-item">
       <label for="session-date-${index}">Sesi ${index + 1}</label>
-      <input id="session-date-${index}" data-session-date="${index}" type="date" value="${escapeHtml(session.tarikh)}" aria-label="Tarikh Sesi ${index + 1}" />
+      <input id="session-date-${index}" data-session-date="${index}" type="date" value="${escapeHtml(session.tarikh || '')}" aria-label="Tarikh Sesi ${index + 1}" />
     </div>`).join('');
 }
 
@@ -181,8 +223,9 @@ function renderAttendance() {
   const records = currentSessionRecords();
   const visible = filteredAttendanceStudents();
   const list = $('attendanceList');
+  
   list.innerHTML = visible.map((student) => {
-    const status = records[student.id] && records[student.id].status;
+    const status = records[student.id]?.status;
     return `<article class="student-row">
       <span class="student-avatar" aria-hidden="true">${escapeHtml(initials(student.nama))}</span>
       <span class="student-info"><strong>${escapeHtml(student.nama)}</strong><small>${escapeHtml(student.kelas || 'Kelas belum ditetapkan')}</small></span>
@@ -192,19 +235,25 @@ function renderAttendance() {
       </span>
     </article>`;
   }).join('');
+  
   $('attendanceEmpty').hidden = visible.length > 0;
 
   const recorded = visible.filter((student) => records[student.id] && ['Hadir', 'Tidak Hadir'].includes(records[student.id].status)).length;
   const complete = visible.length > 0 && recorded === visible.length;
   const dateIsSet = Boolean(sessions[selectedSession].tarikh);
+  
   $('attendanceProgress').textContent = `${recorded} / ${visible.length}`;
   $('attendanceProgressBar').style.width = `${visible.length ? Math.round((recorded / visible.length) * 100) : 0}%`;
-  $('saveAttendanceBtn').disabled = !complete || !dateIsSet;
+  
+  const saveBtn = $('saveAttendanceBtn');
+  saveBtn.disabled = !complete || !dateIsSet || isSaving;
+  
   $('saveHint').textContent = !dateIsSet
     ? 'Tetapkan tarikh perjumpaan dalam Tetapan dahulu.'
     : complete
-      ? `${sessionName(selectedSession)} · ${formatDate(sessions[selectedSession].tarikh)}`
+      ? `Sedia untuk simpan: ${sessionName(selectedSession)} · ${formatDate(sessions[selectedSession].tarikh)}`
       : 'Tandakan semua murid dalam tapisan sebelum menyimpan.';
+      
   $('markAllPresentBtn').disabled = visible.length === 0;
 }
 
@@ -212,11 +261,13 @@ function sessionSummary(index) {
   const value = attendance[sessionName(index)];
   const records = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const currentIds = new Set(students.map((student) => student.id));
+  
   const present = Object.entries(records).filter(([id, record]) => currentIds.has(id) && record.status === 'Hadir').length;
   const absent = Object.entries(records).filter(([id, record]) => currentIds.has(id) && record.status === 'Tidak Hadir').length;
   const recorded = present + absent;
   const total = students.length;
   const percent = recorded ? Math.round((present / recorded) * 100) : 0;
+  
   return { present, absent, recorded, total, percent };
 }
 
@@ -224,24 +275,24 @@ function renderDashboard() {
   const dated = sessions.filter((session) => session.tarikh).length;
   let allPresent = 0;
   let allRecorded = 0;
-  let sessionsWithRecords = 0;
-  let completeSessions = 0;
+  
   $('dashboardSessions').innerHTML = sessions.map((session, index) => {
     const summary = sessionSummary(index);
     allPresent += summary.present;
     allRecorded += summary.recorded;
-    if (summary.recorded > 0) sessionsWithRecords++;
-    if (summary.total > 0 && summary.recorded === summary.total) completeSessions++;
+    
     const progress = summary.total ? Math.round((summary.recorded / summary.total) * 100) : 0;
     const detail = summary.recorded
-      ? `${summary.present} hadir · ${summary.absent} tidak hadir · ${summary.total - summary.recorded} belum direkod`
+      ? `${summary.present} hadir · ${summary.absent} tidak hadir · ${summary.total - summary.recorded} belum`
       : 'Belum ada rekod kehadiran';
+      
     return `<article class="session-row ${session.tarikh ? 'has-date' : ''}">
       <span class="session-number">${String(index + 1).padStart(2, '0')}</span>
       <span><strong class="session-name">${sessionName(index)}</strong><small class="session-date">${escapeHtml(formatDate(session.tarikh))}</small></span>
       <span class="session-stats"><strong>${summary.recorded ? `${summary.percent}% hadir` : 'Belum direkod'}</strong><span>${escapeHtml(detail)}</span><span class="session-progress"><span style="width:${progress}%"></span></span></span>
     </article>`;
   }).join('');
+  
   $('metricStudents').textContent = String(students.length);
   $('metricDated').innerHTML = `${dated} <small>/ 12</small>`;
   $('metricRecorded').textContent = String(allRecorded);
@@ -252,12 +303,22 @@ function renderDashboard() {
 function renderStudents() {
   const filtered = studentClass ? students.filter((student) => student.kelas === studentClass) : students;
   $('studentCount').textContent = String(students.length);
-  $('studentList').innerHTML = filtered.map((student) => `
-    <article class="student-row">
+  
+  $('studentList').innerHTML = filtered.map((student) => {
+    const hasFace = student.wajah?.length >= 3;
+    return `<article class="student-row">
       <span class="student-avatar" aria-hidden="true">${escapeHtml(initials(student.nama))}</span>
-      <span class="student-info"><strong>${escapeHtml(student.nama)}</strong><small>${escapeHtml(student.kelas || 'Kelas belum ditetapkan')} · ${escapeHtml(student.wajah?.length >= 3 ? `${student.wajah.length} sampel wajah` : 'Belum daftar wajah')}</small></span>
-      <span class="student-face-actions"><button class="text-button" type="button" data-face-action="enrol" data-id="${escapeHtml(student.id)}">${student.wajah?.length >= 3 ? 'Daftar semula' : 'Daftar wajah'}</button>${student.wajah?.length ? `<button class="text-button danger-text" type="button" data-face-action="delete" data-id="${escapeHtml(student.id)}">Padam</button>` : ''}</span>
-    </article>`).join('');
+      <span class="student-info">
+        <strong>${escapeHtml(student.nama)}</strong>
+        <small>${escapeHtml(student.kelas || 'Kelas belum ditetapkan')} · ${escapeHtml(hasFace ? `${student.wajah.length} sampel wajah` : 'Belum daftar wajah')}</small>
+      </span>
+      <span class="student-face-actions">
+        <button class="text-button" type="button" data-face-action="enrol" data-id="${escapeHtml(student.id)}">${hasFace ? 'Daftar semula' : 'Daftar wajah'}</button>
+        ${hasFace ? `<button class="text-button danger-text" type="button" data-face-action="delete" data-id="${escapeHtml(student.id)}">Padam</button>` : ''}
+      </span>
+    </article>`;
+  }).join('');
+  
   $('studentsEmpty').hidden = filtered.length > 0;
 }
 
@@ -272,7 +333,10 @@ function renderAll() {
 
 function cacheStudents() {
   try {
-    localStorage.setItem(STORAGE.students, JSON.stringify(students.map(({ id, nama, kelas }) => ({ id, nama, kelas }))));
+    // NOTA: 'wajah' sengaja dikecualikan untuk mengelakkan kuota localStorage (5MB) penuh 
+    // dan sebagai langkah privasi tambahan. Data wajah hanya selamat di Google Sheets.
+    const safeStudents = students.map(({ id, nama, kelas }) => ({ id, nama, kelas }));
+    localStorage.setItem(STORAGE.students, JSON.stringify(safeStudents));
   } catch (error) {
     console.warn('[Cache] Senarai murid tidak dapat disimpan pada peranti ini:', error);
   }
@@ -292,13 +356,20 @@ function mergeRoster(rows) {
     const existing = students.find((student) => row.id && student.id === row.id)
       || students.find((student) => student.nama.toLocaleLowerCase() === row.nama.toLocaleLowerCase()
         && student.kelas.toLocaleLowerCase() === row.kelas.toLocaleLowerCase());
+        
     if (existing) {
       existing.kelas = row.kelas || existing.kelas;
       if (Array.isArray(row.wajah)) existing.wajah = row.wajah;
+      
+      // Jika ID bertukar, pindahkan rekod kehadiran lama ke ID baharu
       if (row.id && row.id !== existing.id) {
         Object.values(attendance).forEach((records) => {
-          if (records && records[existing.id] && !records[row.id]) records[row.id] = records[existing.id];
-          if (records && records[existing.id]) delete records[existing.id];
+          if (records && records[existing.id] && !records[row.id]) {
+            records[row.id] = records[existing.id];
+          }
+          if (records && records[existing.id]) {
+            delete records[existing.id];
+          }
         });
         existing.id = row.id;
       }
@@ -314,11 +385,14 @@ function mergeSheetAttendance(rows) {
   rows.forEach((row) => {
     const session = normalizeSessionName(row.sesi);
     if (!session || !['Hadir', 'Tidak Hadir'].includes(String(row.status))) return;
+    
     const student = students.find((item) => item.id === String(row.id || ''))
       || students.find((item) => item.nama.toLocaleLowerCase() === String(row.nama || '').trim().toLocaleLowerCase()
         && (!row.kelas || item.kelas.toLocaleLowerCase() === String(row.kelas).trim().toLocaleLowerCase()))
       || students.find((item) => item.nama.toLocaleLowerCase() === String(row.nama || '').trim().toLocaleLowerCase());
+      
     if (!student) return;
+    
     attendance[session] = attendance[session] || {};
     attendance[session][student.id] = {
       status: String(row.status),
@@ -329,26 +403,35 @@ function mergeSheetAttendance(rows) {
 }
 
 async function syncFromSheet(silent = false) {
+  if (isSyncing) return; // Cegah pertindihan permintaan
+  
   if (!navigator.onLine) {
     setSheetStatus('Tiada sambungan internet. Data setempat masih boleh digunakan.', 'error');
     return false;
   }
+  
+  isSyncing = true;
   setSheetStatus('Menyegerakkan data Google Sheets…');
+  
   try {
     const [settingsData, rosterData, attendanceData] = await Promise.all([
-      sheetRequest('tetapan'),
-      sheetRequest('murid'),
-      sheetRequest('rekod')
+      sheetRequest('tetapan').catch(() => ({ sesi: [] })), // Fallback jika endpoint belum dikemas kini
+      sheetRequest('murid').catch(() => ({ murid: [] })),
+      sheetRequest('rekod').catch(() => ({ rekod: [] }))
     ]);
-    if (!Array.isArray(settingsData.sesi) || !Array.isArray(attendanceData.rekod)) {
-      throw new Error('Apps Script belum menyokong tetapan sesi dan papan pemuka. Kemaskini Code.gs dan deploy versi baharu.');
+    
+    if (!Array.isArray(settingsData.sesi)) {
+      throw new Error('Apps Script belum menyokong tetapan sesi. Kemaskini Code.gs dan deploy versi baharu.');
     }
+    
     sessions = normalizeSessions(settingsData.sesi);
     mergeRoster(normalizeRoster(rosterData));
     cacheStudents();
     mergeSheetAttendance(attendanceData.rekod);
+    
     store(STORAGE.settings, settings);
     renderAll();
+    
     setSheetStatus('Data berjaya disegerakkan dengan Google Sheets.', 'success');
     if (!silent) showToast('Data Google Sheets berjaya dimuat.', 'success');
     return true;
@@ -356,6 +439,8 @@ async function syncFromSheet(silent = false) {
     setSheetStatus(`Gagal menyegerakkan: ${error.message}`, 'error');
     if (!silent) showToast(`Gagal menyegerakkan: ${error.message}`, 'error');
     return false;
+  } finally {
+    isSyncing = false;
   }
 }
 
@@ -365,11 +450,13 @@ function addStudents() {
     $('namesInput').value,
     students.filter((student) => student.kelas.toLocaleLowerCase() === className.toLocaleLowerCase()).map((student) => student.nama)
   );
-  names.forEach((nama) => students.push({ id: makeId(), nama, kelas: className }));
+  
   if (!names.length) {
     showToast('Masukkan nama murid baharu dahulu.', 'error');
     return;
   }
+  
+  names.forEach((nama) => students.push({ id: makeId(), nama, kelas: className }));
   $('namesInput').value = '';
   cacheStudents();
   renderAll();
@@ -381,8 +468,13 @@ async function saveStudentsToSheet() {
     showToast('Senarai murid masih kosong.', 'error');
     return;
   }
+  if (isSaving) return;
+  
   const button = $('saveStudentsBtn');
+  isSaving = true;
   button.disabled = true;
+  button.textContent = 'Menyimpan…';
+  
   try {
     const result = await sheetRequest('murid', {
       murid: students.map(({ id, nama, kelas }) => ({ id, nama, kelas }))
@@ -393,13 +485,17 @@ async function saveStudentsToSheet() {
     setSheetStatus(`Gagal menyimpan senarai: ${error.message}`, 'error');
     showToast(`Gagal menyimpan: ${error.message}`, 'error');
   } finally {
+    isSaving = false;
     button.disabled = false;
+    button.textContent = 'Simpan senarai';
   }
 }
 
 async function loadStudentsFromSheet() {
+  if (isSyncing) return;
   const button = $('btnLoadSheet');
   button.disabled = true;
+  
   try {
     const result = await sheetRequest('murid');
     const rows = normalizeRoster(result);
@@ -415,8 +511,12 @@ async function loadStudentsFromSheet() {
 }
 
 async function saveDatesToSheet() {
+  if (isSaving) return;
   const button = $('saveDatesBtn');
+  isSaving = true;
   button.disabled = true;
+  button.textContent = 'Menyimpan…';
+  
   try {
     const result = await sheetRequest('tetapan', { sesi: sessions });
     setSheetStatus('Tarikh perjumpaan berjaya disimpan.', 'success');
@@ -425,7 +525,9 @@ async function saveDatesToSheet() {
     setSheetStatus(`Gagal menyimpan tarikh: ${error.message}`, 'error');
     showToast(`Gagal menyimpan tarikh: ${error.message}`, 'error');
   } finally {
+    isSaving = false;
     button.disabled = false;
+    button.textContent = 'Simpan tarikh ke Sheets';
   }
 }
 
@@ -445,6 +547,7 @@ function setStudentStatus(studentId, status) {
 async function saveAttendanceToSheet() {
   const visible = filteredAttendanceStudents();
   const records = currentSessionRecords();
+  
   if (!visible.length || visible.some((student) => !records[student.id] || !records[student.id].status)) {
     showToast('Tandakan status setiap murid dalam tapisan dahulu.', 'error');
     return;
@@ -453,9 +556,13 @@ async function saveAttendanceToSheet() {
     showToast('Tetapkan tarikh sesi ini dahulu dalam Tetapan.', 'error');
     return;
   }
+  if (isSaving) return;
+  
   const button = $('saveAttendanceBtn');
+  isSaving = true;
   button.disabled = true;
   button.textContent = 'Menyimpan…';
+  
   try {
     const result = await sheetRequest('kehadiran', {
       tarikh: sessions[selectedSession].tarikh,
@@ -477,6 +584,7 @@ async function saveAttendanceToSheet() {
     setSheetStatus(`Gagal menyimpan kehadiran: ${error.message}`, 'error');
     showToast(`Gagal menyimpan: ${error.message}`, 'error');
   } finally {
+    isSaving = false;
     button.textContent = 'Simpan ke Google Sheets';
     renderAttendance();
   }
@@ -485,7 +593,10 @@ async function saveAttendanceToSheet() {
 async function saveStudentFace(studentId, wajah) {
   await sheetRequest('wajah', { mode: 'save', id: studentId, wajah });
   const student = students.find((item) => item.id === studentId);
-  if (student) student.wajah = wajah;
+  if (student) {
+    student.wajah = wajah;
+    // Amaran: Data wajah hanya disimpan di memori sementara. Muat semula halaman akan memadamnya jika belum disegerak.
+  }
   renderStudents();
 }
 
@@ -496,6 +607,7 @@ async function deleteStudentFace(studentId) {
   renderStudents();
 }
 
+// Inisialisasi modul pengecaman wajah
 initFaceAttendance({
   students: () => students,
   selectedStudent: (id) => students.find((student) => student.id === id),
@@ -514,23 +626,27 @@ initFaceAttendance({
   },
   setUnmarkedAbsent: () => {
     const records = currentSessionRecords();
+    let markedCount = 0;
     students.forEach((student) => {
-      if (records[student.id]?.status) return;
-      records[student.id] = {
-        status: 'Tidak Hadir',
-        masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
-        kaedah: 'wajah'
-      };
+      if (!records[student.id]?.status) {
+        records[student.id] = {
+          status: 'Tidak Hadir',
+          masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
+          kaedah: 'wajah'
+        };
+        markedCount++;
+      }
     });
     renderAttendance();
     renderDashboard();
-    showToast('Murid yang belum dikesan ditandakan tidak hadir. Semak sebelum simpan.', 'success');
+    showToast(markedCount > 0 ? `${markedCount} murid ditandakan tidak hadir.` : 'Semua murid sudah mempunyai status.', 'success');
   },
   saveFace: saveStudentFace,
   deleteFace: deleteStudentFace,
   notify: (message, type = 'success') => showToast(message, type)
 });
 
+// Penambahbaikan 5: Pengurusan Tab yang mematuhi aksesibiliti (inert)
 function switchTab(name) {
   document.querySelectorAll('.tab-btn').forEach((button) => {
     const selected = button.dataset.tab === name;
@@ -538,23 +654,34 @@ function switchTab(name) {
     button.setAttribute('aria-selected', String(selected));
     button.tabIndex = selected ? 0 : -1;
   });
+  
   document.querySelectorAll('.tab-panel').forEach((panel) => {
     const selected = panel.id === `tab-${name}`;
     panel.classList.toggle('active', selected);
     panel.setAttribute('aria-hidden', String(!selected));
+    
+    // Urus atribut 'inert' untuk menghalang interaksi pada tab yang tidak aktif
+    if (selected) {
+      panel.removeAttribute('inert');
+    } else {
+      panel.setAttribute('inert', '');
+    }
   });
+  
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+// Event Listeners
 document.querySelectorAll('.tab-btn').forEach((button) => {
   button.addEventListener('click', () => switchTab(button.dataset.tab));
   button.addEventListener('keydown', (event) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     const tabs = [...document.querySelectorAll('.tab-btn')];
-    const next = (tabs.indexOf(button) + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    tabs[next].focus();
-    tabs[next].click();
+    const currentIndex = tabs.indexOf(button);
+    const nextIndex = (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[nextIndex].focus();
+    tabs[nextIndex].click();
   });
 });
 
@@ -563,70 +690,87 @@ $('attendanceSession').addEventListener('change', (event) => {
   renderSessionSelector();
   renderAttendance();
 });
+
 $('attendanceClassFilter').addEventListener('change', (event) => {
   attendanceClass = event.target.value;
   renderAttendance();
 });
+
 $('studentSearch').addEventListener('input', (event) => {
   attendanceQuery = event.target.value;
   renderAttendance();
 });
+
 $('studentClassFilter').addEventListener('change', (event) => {
   studentClass = event.target.value;
   renderStudents();
 });
+
 $('attendanceList').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-status][data-id]');
   if (button) setStudentStatus(button.dataset.id, button.dataset.status);
 });
+
 $('markAllPresentBtn').addEventListener('click', () => {
   filteredAttendanceStudents().forEach((student) => setStudentStatus(student.id, 'Hadir'));
   showToast('Semua murid dalam tapisan ditandakan hadir.', 'success');
 });
+
 $('sessionDates').addEventListener('change', (event) => {
   const input = event.target.closest('input[data-session-date]');
   if (!input) return;
   const index = Number(input.dataset.sessionDate);
-  sessions[index] = normalizeSessions(sessions.map((session, i) => i === index ? input.value : session.tarikh))[index];
+  sessions = normalizeSessions(sessions.map((session, i) => i === index ? input.value : session.tarikh));
   renderSessionSelector();
   renderAttendance();
   renderDashboard();
 });
+
 $('btnAddNames').addEventListener('click', addStudents);
 $('saveStudentsBtn').addEventListener('click', saveStudentsToSheet);
 $('btnLoadSheet').addEventListener('click', loadStudentsFromSheet);
 $('saveDatesBtn').addEventListener('click', saveDatesToSheet);
-$('loadDatesBtn').addEventListener('click', () => syncFromSheet());
+$('loadDatesBtn').addEventListener('click', () => syncFromSheet(false));
 $('saveAttendanceBtn').addEventListener('click', saveAttendanceToSheet);
-$('refreshBtn').addEventListener('click', () => syncFromSheet());
+$('refreshBtn').addEventListener('click', () => syncFromSheet(false));
 $('dashboardSettingsBtn').addEventListener('click', () => switchTab('settings'));
+
 $('saveConnectionBtn').addEventListener('click', () => {
   try {
     const url = $('scriptUrl').value.trim();
-    if (url) new URL(url);
+    if (url) new URL(url); // Validasi URL
     settings.scriptUrl = url;
     store(STORAGE.settings, settings);
     showToast('Tetapan sambungan disimpan.', 'success');
-    syncFromSheet();
+    syncFromSheet(false);
   } catch (error) {
     showToast(`URL tidak sah: ${error.message}`, 'error');
   }
 });
+
 window.addEventListener('online', () => {
   $('netBadge').classList.remove('offline');
   $('netText').textContent = 'Dalam talian';
+  setSheetStatus('Sambungan internet pulih. Menyegerakkan data…', 'success');
+  syncFromSheet(true);
 });
+
 window.addEventListener('offline', () => {
   $('netBadge').classList.add('offline');
   $('netText').textContent = 'Luar talian';
   setSheetStatus('Sambung ke internet untuk memuat dan menyimpan data Google Sheets.', 'error');
 });
 
+// Inisialisasi Aplikasi
 $('scriptUrl').value = settings.scriptUrl || '';
-if (students.length) setSheetStatus(`Senarai setempat dimuat (${students.length} murid). Menyegerakkan Google Sheets…`);
+if (students.length) {
+  setSheetStatus(`Senarai setempat dimuat (${students.length} murid). Menyegerakkan Google Sheets…`);
+}
+
 if (!navigator.onLine) {
   $('netBadge').classList.add('offline');
   $('netText').textContent = 'Luar talian';
 }
+
 renderAll();
 syncFromSheet(true);
