@@ -7,7 +7,7 @@
   
   <!-- Penambahbaikan 2: Menyokong mod gelap/terang sistem operasi secara automatik -->
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#103f2e" />
+  <meta name="theme-color" content="#1B5E3A" />
   <meta name="description" content="Rekod kehadiran Perjumpaan Kelab Kelas Kemahiran al-Quran." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -84,7 +84,7 @@
     <header class="topbar">
       <a class="brand" href="#dashboard" aria-label="Kelab Kelas Kemahiran al-Quran (KKQ), ke Dashboard">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-title"><strong>Kelab Kelas Kemahiran al-Quran (KKQ)</strong><span class="brand-short" aria-hidden="true">KKQ</span></span>
+        <span class="brand-title"><strong>KKQ</strong><small>Kelas Kemahiran Al-Quran</small></span>
       </a>
       <div class="top-actions">
         <span id="authUserEmail" class="auth-user-email"></span>
@@ -92,10 +92,11 @@
         <button id="notificationBtn" class="icon-button notification-button" type="button" aria-label="Pemberitahuan" title="Pemberitahuan">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
         </button>
-        <button id="refreshBtn" class="icon-button" type="button" aria-label="Segar semula data" title="Segar semula">↻</button>
+        <button id="refreshBtn" class="icon-button" type="button" aria-label="Segerakkan data" title="Segerakkan data">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5" /><path d="M4.7 9a7.5 7.5 0 0 1 12.5-2L20 12M4 17v-5h5" /><path d="M19.3 15a7.5 7.5 0 0 1-12.5 2L4 12" /></svg>
+        </button>
         <button id="logoutBtn" class="text-button" type="button" aria-label="Log keluar" title="Log keluar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
-          <span class="logout-label">Log keluar</span>
         </button>
       </div>
     </header>
@@ -106,8 +107,7 @@
         <div class="page-heading">
           <div><p class="eyebrow">RINGKASAN</p><h1>Dashboard</h1><p class="subheading">Pantau kehadiran setiap perjumpaan.</p></div>
         </div>
-        <p id="sheetStatus" class="notice" role="status" aria-live="polite">Menyambung ke Google Sheets…</p>
-        <div class="sync-status-row"><p id="localSyncStatus" class="sync-detail" aria-live="polite"></p><button id="syncRetryBtn" class="text-button" type="button" hidden>Cuba sync</button></div>
+        <div class="dashboard-sync-row"><p id="sheetStatus" class="sync-inline is-syncing" role="status" aria-live="polite">Menyambung ke Google Sheets…</p><button id="syncRetryBtn" class="text-button" type="button" hidden>Cuba sync</button></div>
         <div id="dashboardSkeleton" class="metrics metrics-skeleton" aria-hidden="true" hidden>
           <div class="metric-card metric-skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-copy"><i class="skeleton-line"></i><i class="skeleton-line short"></i></span></div>
           <div class="metric-card metric-skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-copy"><i class="skeleton-line"></i><i class="skeleton-line short"></i></span></div>
@@ -115,13 +115,13 @@
           <div class="metric-card metric-skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-copy"><i class="skeleton-line"></i><i class="skeleton-line short"></i></span></div>
         </div>
         <div id="dashboardMetrics" class="metrics" aria-label="Ringkasan kehadiran">
-          <article class="metric-card"><span class="metric-icon green" aria-hidden="true">✓</span><div><span class="metric-label">Murid berdaftar</span><strong id="metricStudents">0</strong></div></article>
-          <article class="metric-card"><span class="metric-icon blue" aria-hidden="true">▦</span><div><span class="metric-label">Sesi bertarikh</span><strong id="metricDated">0 <small>/ 12</small></strong></div></article>
-          <article class="metric-card"><span class="metric-icon amber" aria-hidden="true">◷</span><div><span class="metric-label">Rekod kehadiran</span><strong id="metricRecorded">0</strong></div></article>
-          <article class="metric-card"><span class="metric-icon violet" aria-hidden="true">%</span><div><span class="metric-label">Purata kehadiran</span><strong id="metricRate">—</strong></div></article>
+          <article class="metric-card"><span class="metric-icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20" /></svg></span><div><span class="metric-label">Murid berdaftar</span><strong id="metricStudents">0</strong></div></article>
+          <article class="metric-card"><span class="metric-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg></span><div><span class="metric-label">Sesi bertarikh</span><strong id="metricDated">0 <small>/ 12</small></strong></div></article>
+          <article class="metric-card"><span class="metric-icon amber" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></svg></span><div><span class="metric-label">Rekod kehadiran</span><strong id="metricRecorded">0</strong></div></article>
+          <article class="metric-card"><span class="metric-icon violet" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 5-6" /></svg></span><div><span class="metric-label">Purata kehadiran</span><strong id="metricRate">—</strong></div></article>
         </div>
 
-        <div class="section-heading"><div><p class="eyebrow">SEPANJANG TAHUN</p><h2>12 perjumpaan</h2></div><div class="dashboard-actions"><button id="exportCsvBtn" class="button button-secondary" type="button">Eksport CSV</button><button id="dashboardSettingsBtn" class="text-button" type="button">Tetapkan tarikh</button></div></div>
+        <div class="section-heading dashboard-sessions-heading"><div><p class="eyebrow">SEPANJANG TAHUN</p><h2>Senarai Sesi (12 Perjumpaan)</h2></div><div class="dashboard-actions"><button id="exportCsvBtn" class="button button-secondary" type="button">Eksport CSV</button></div></div>
         <label class="search-field session-search"><span class="sr-only">Cari sesi atau tarikh</span><input id="dashboardSessionSearch" type="search" placeholder="Cari sesi atau tarikh" autocomplete="off" /></label>
         <div id="dashboardSessions" class="session-list"></div>
         <p id="dashboardEmpty" class="empty-state" hidden>Tambah murid dan tetapkan tarikh sesi untuk bermula.</p>
@@ -138,21 +138,20 @@
               <option value="" disabled selected>-- Pilih sesi perjumpaan --</option>
             </select>
           </label>
-          <p class="date-display"><span>Tarikh perjumpaan</span><strong id="attendanceDate">Belum ditetapkan</strong></p>
         </div>
         <div class="filter-row">
           <label class="search-field"><span class="sr-only">Cari nama murid</span><input id="studentSearch" type="search" placeholder="Cari nama murid" autocomplete="off" /></label>
           <label class="select-filter"><span class="sr-only">Tapis mengikut kelas</span><select id="attendanceClassFilter" aria-label="Tapis mengikut kelas"><option value="">Semua kelas</option></select></label>
         </div>
-        <div class="attendance-summary"><div><strong id="attendanceProgress">0 / 0</strong><span>status direkod</span></div><div class="progress-track"><span id="attendanceProgressBar"></span></div><div class="attendance-counts" aria-live="polite"><span>Hadir <strong id="attendancePresentCount">0</strong></span><span>Tidak hadir <strong id="attendanceAbsentCount">0</strong></span><span>Belum <strong id="attendanceUnmarkedCount">0</strong></span></div><button id="markAllPresentBtn" class="text-button" type="button">Tandakan semua hadir</button></div>
+        <div class="attendance-summary"><div><strong id="attendanceProgress">0 / 0</strong><span>status direkod</span></div><div class="progress-track"><span id="attendanceProgressBar"></span></div><div class="attendance-counts" aria-live="polite"><span class="attendance-count present">Hadir <strong id="attendancePresentCount">0</strong></span><span class="attendance-count absent">Tidak hadir <strong id="attendanceAbsentCount">0</strong></span><span class="attendance-count unmarked">Belum <strong id="attendanceUnmarkedCount">0</strong></span></div><button id="markAllPresentBtn" class="text-button" type="button">Tandakan semua hadir</button></div>
         <div id="attendanceList" class="student-list"></div>
         <p id="attendanceEmpty" class="empty-state" hidden>Tiada murid dijumpai. Tambah murid atau ubah tapisan.</p>
         <div class="sticky-actions"><button id="saveAttendanceBtn" class="button button-primary" type="button" disabled>Simpan ke Google Sheets</button><span id="saveHint" class="action-hint">Tandakan semua murid sebelum menyimpan.</span><span id="attendanceSyncStatus" class="sync-detail" aria-live="polite"></span><button id="attendanceSyncRetryBtn" class="text-button" type="button" hidden>Cuba sync</button></div>
       </section>
 
       <section id="tab-students" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnStudents" aria-hidden="true" inert>
-        <div class="page-heading"><div><p class="eyebrow">SENARAI KELAB</p><h1>Murid</h1><p class="subheading">Urus senarai murid yang menyertai kelab.</p></div></div>
-        <div class="content-card">
+        <div class="page-heading students-page-heading"><div><p class="eyebrow">SENARAI KELAB</p><h1>Murid</h1><p class="subheading">Urus senarai murid yang menyertai kelab.</p></div><button id="toggleStudentForm" class="button button-secondary add-student-toggle" type="button" aria-expanded="false" aria-controls="addStudentPanel"><span id="studentFormToggleIcon" aria-hidden="true">+</span><span id="studentFormToggleLabel">Tambah Murid</span></button></div>
+        <div id="addStudentPanel" class="content-card add-student-panel" hidden>
           <h2>Tambah murid</h2>
           <!-- Penambahbaikan 9: spellcheck="false" mengelakkan garisan merah pada nama Melayu -->
           <label class="field" for="addStudentClass">
@@ -166,7 +165,7 @@
           <datalist id="studentClassOptions"></datalist>
           <div class="button-row"><button id="btnAddNames" class="button button-primary" type="button">Tambah ke senarai</button><button id="btnLoadSheet" class="button button-secondary" type="button">Muat dari Sheets</button></div>
         </div>
-        <div class="section-heading compact"><div><p class="eyebrow">SENARAI</p><h2>Semua murid <span id="studentCount" class="count-badge">0</span></h2></div><button id="saveStudentsBtn" class="text-button" type="button">Simpan senarai</button></div>
+        <div class="section-heading compact student-list-heading"><div><p class="eyebrow">SENARAI</p><h2>Semua murid <span id="studentCount" class="count-badge">0</span></h2></div><button id="saveStudentsBtn" class="button button-secondary save-students-button" type="button">Simpan senarai</button></div>
         <div class="filter-row"><label class="select-filter wide"><span class="sr-only">Tapis senarai murid mengikut kelas</span><select id="studentClassFilter" aria-label="Tapis senarai murid mengikut kelas"><option value="">Semua kelas</option></select></label></div>
         <div id="studentList" class="student-list"></div>
         <p id="studentsEmpty" class="empty-state">Belum ada murid. Tambah nama atau muat senarai daripada Google Sheets.</p>
@@ -197,10 +196,10 @@
     </main>
 
     <nav class="tabbar" role="tablist" aria-label="Navigasi utama">
-      <button id="tabBtnDashboard" class="tab-btn active" data-tab="dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="true"><span aria-hidden="true">⌂</span><small>Dashboard</small></button>
-      <button id="tabBtnAttendance" class="tab-btn" data-tab="attendance" role="tab" aria-controls="tab-attendance" aria-selected="false" tabindex="-1"><span aria-hidden="true">✓</span><small>Kehadiran</small></button>
-      <button id="tabBtnStudents" class="tab-btn" data-tab="students" role="tab" aria-controls="tab-students" aria-selected="false" tabindex="-1"><span aria-hidden="true">♙</span><small>Murid</small></button>
-      <button id="tabBtnSettings" class="tab-btn" data-tab="settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1"><span aria-hidden="true">⚙</span><small>Tetapan</small></button>
+      <button id="tabBtnDashboard" class="tab-btn active" data-tab="dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="true"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5.5 9v11h13V9M9 20v-6h6v6" /></svg></span><small>Dashboard</small></button>
+      <button id="tabBtnAttendance" class="tab-btn" data-tab="attendance" role="tab" aria-controls="tab-attendance" aria-selected="false" tabindex="-1"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /><path d="m8 16 2 2 4-4" /></svg></span><small>Kehadiran</small></button>
+      <button id="tabBtnStudents" class="tab-btn" data-tab="students" role="tab" aria-controls="tab-students" aria-selected="false" tabindex="-1"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1m1-14a3 3 0 0 1 0 6m2 2a5 5 0 0 1 3 4.6V20" /></svg></span><small>Murid</small></button>
+      <button id="tabBtnSettings" class="tab-btn" data-tab="settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.4.8l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.4-.8l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.6l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.4-.8l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.4.8l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.6Z" /></svg></span><small>Tetapan</small></button>
     </nav>
   </div>
 

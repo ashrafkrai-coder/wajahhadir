@@ -182,7 +182,8 @@ function setSheetStatus(message, type = '') {
   const status = $('sheetStatus');
   if (!status) return;
   status.textContent = message;
-  status.className = `notice ${type}`;
+  status.className = `sync-inline ${type}`.trim();
+  status.classList.toggle('is-syncing', type !== 'error' && /menyegerakkan|menyambung/i.test(message));
   
   const badge = $('sheetBadge');
   if (badge) {
@@ -294,7 +295,6 @@ function renderSessionSelector() {
     `<option value="${index}">${sessionName(index)}${session.tarikh ? ` · ${formatDate(session.tarikh)}` : ''}</option>`
   ).join('');
   $('attendanceSession').value = String(selectedSession);
-  $('attendanceDate').textContent = formatDate(sessions[selectedSession].tarikh);
 }
 
 function renderSessionDates() {
@@ -376,11 +376,15 @@ function renderDashboard() {
     const detail = summary.recorded
       ? `${summary.present} hadir · ${summary.absent} tidak hadir · ${summary.total - summary.recorded} belum`
       : 'Belum ada rekod kehadiran';
-      
+    const isComplete = summary.total > 0 && summary.recorded >= summary.total;
+    const statusLabel = isComplete ? 'Selesai' : summary.recorded ? 'Dalam proses' : 'Tiada Rekod';
+    const statusClass = isComplete ? 'complete' : summary.recorded ? 'in-progress' : 'no-record';
+    const dateLabel = session.tarikh ? formatDate(session.tarikh) : 'Tarikh belum ditetapkan';
+
     return `<article class="session-row ${session.tarikh ? 'has-date' : ''}">
       <span class="session-number">${String(index + 1).padStart(2, '0')}</span>
-      <span><strong class="session-name">${sessionName(index)}</strong><small class="session-date">${escapeHtml(formatDate(session.tarikh))}</small></span>
-      <span class="session-stats"><strong>${summary.recorded ? `${summary.percent}% hadir` : 'Belum direkod'}</strong><span>${escapeHtml(detail)}</span><span class="session-progress"><span style="width:${progress}%"></span></span></span>
+      <span class="session-info"><strong class="session-name">${sessionName(index)}</strong><small class="session-date">${escapeHtml(dateLabel)}</small><span class="session-detail">${escapeHtml(detail)}</span><span class="session-progress"><span style="width:${progress}%"></span></span></span>
+      <span class="session-actions"><span class="session-status-pill ${statusClass}">${statusLabel}</span>${session.tarikh ? '' : `<button class="session-date-action" type="button" data-set-session-date="${index}">Tetapkan tarikh</button>`}</span>
     </article>`;
   });
   const visibleRows = sessionRows.filter((row) => !dashboardSessionQuery || row.toLocaleLowerCase().includes(dashboardSessionQuery));
@@ -551,7 +555,8 @@ async function syncFromSheet(silent = false) {
     store(STORAGE.settings, settings);
     renderAll();
     
-    setSheetStatus('Data berjaya disegerakkan dengan Google Sheets.', 'success');
+    const syncTime = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+    setSheetStatus(`Disegerakkan · ${syncTime}`, 'success');
     if (!silent) showToast('Data Google Sheets berjaya dimuat.', 'success');
     return true;
   } catch (error) {
@@ -836,6 +841,24 @@ $('sessionDates').addEventListener('change', (event) => {
 });
 
 $('btnAddNames').addEventListener('click', addStudents);
+$('toggleStudentForm').addEventListener('click', (event) => {
+  const button = event.currentTarget;
+  const panel = $('addStudentPanel');
+  const expanded = panel.hidden;
+  panel.hidden = !expanded;
+  button.setAttribute('aria-expanded', String(expanded));
+  $('studentFormToggleIcon').textContent = expanded ? '−' : '+';
+  $('studentFormToggleLabel').textContent = expanded ? 'Tutup' : 'Tambah Murid';
+  if (expanded) $('addStudentClass').focus();
+});
+$('dashboardSessions').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-set-session-date]');
+  if (!button) return;
+  const sessionIndex = Number(button.dataset.setSessionDate);
+  if (!Number.isInteger(sessionIndex) || sessionIndex < 0 || sessionIndex >= sessions.length) return;
+  switchTab('settings');
+  requestAnimationFrame(() => $('session-date-' + sessionIndex)?.focus());
+});
 $('saveStudentsBtn').addEventListener('click', saveStudentsToSheet);
 $('btnLoadSheet').addEventListener('click', loadStudentsFromSheet);
 $('saveDatesBtn').addEventListener('click', saveDatesToSheet);
@@ -846,7 +869,6 @@ $('refreshBtn').addEventListener('click', () => syncFromSheet(false));
 $('notificationBtn').addEventListener('click', () => showToast('Tiada pemberitahuan baharu.', 'success'));
 $('syncRetryBtn').addEventListener('click', () => syncFromSheet(false));
 $('attendanceSyncRetryBtn').addEventListener('click', () => syncFromSheet(false));
-$('dashboardSettingsBtn').addEventListener('click', () => switchTab('settings'));
 
 $('saveConnectionBtn').addEventListener('click', () => {
   try {

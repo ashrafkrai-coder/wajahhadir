@@ -2,7 +2,7 @@
  * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.5.4'; // UI PWA, prompt pemasangan, skeleton loading dan tukar kamera
+const VERSION = 'v2.5.5'; // Rombakan UI KKQ
 const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [
