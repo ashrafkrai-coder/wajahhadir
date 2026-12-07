@@ -18,6 +18,24 @@ document.addEventListener('DOMContentLoaded', () => {
   authMessage = document.getElementById('authMessage');
   submitButton = document.getElementById('authSubmit');
 
+  authForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!authForm.reportValidity()) return;
+    submitButton.disabled = true;
+    message('Sedang memproses...', '');
+    try {
+      const result = await api(mode === 'signup' ? 'register' : 'login', {
+        email: emailInput.value.trim().toLowerCase(),
+        password: passwordInput.value
+      });
+      await showApp(result.sessionToken, result.email, false);
+    } catch (error) {
+      message(friendlyError(error), 'error');
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+
   // Mulakan semakan sesi
   initAuth();
 });
@@ -205,29 +223,6 @@ window.appAuth = {
     showAuth('Sesi log masuk telah tamat. Sila log masuk semula.');
   }
 };
-
-// Event Listeners
-if (authForm) {
-  authForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!authForm.reportValidity()) return;
-    
-    submitButton.disabled = true;
-    message('Sedang memproses…', '');
-    
-    try {
-      const result = await api(mode === 'signup' ? 'register' : 'login', {
-        email: emailInput.value.trim().toLowerCase(),
-        password: passwordInput.value
-      });
-      await showApp(result.sessionToken, result.email, false);
-    } catch (error) {
-      message(friendlyError(error), 'error');
-    } finally {
-      submitButton.disabled = false;
-    }
-  });
-}
 
 const authSwitchBtn = document.getElementById('authSwitch');
 if (authSwitchBtn) {
