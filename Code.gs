@@ -479,14 +479,19 @@ function doPost(e) {
     const email = semakSesi_(d.sessionToken);
     if (d.action === 'auth-check') return jsonOut_({ ok: true, email: email });
 
-    lock.waitLock(20000);
-    locked = true;
-    semakSesi_(d.sessionToken);
+    if (!['logout', 'murid', 'wajah', 'tetapan', 'rekod', 'kehadiran'].includes(d.action)) throw new Error('Aksi tidak dikenali.');
+    const readOnly = d.action === 'rekod'
+      || (d.action === 'murid' && !Array.isArray(d.murid))
+      || (d.action === 'tetapan' && !Array.isArray(d.sesi));
+    if (!readOnly) {
+      lock.waitLock(20000);
+      locked = true;
+      semakSesi_(d.sessionToken);
+    }
     if (d.action === 'logout') {
       tamatkanSesi_(d.sessionToken);
       return jsonOut_({ ok: true });
     }
-    if (!['murid', 'wajah', 'tetapan', 'rekod', 'kehadiran'].includes(d.action)) throw new Error('Aksi tidak dikenali.');
 
     const requestId = String(d.requestId || '').slice(0, 80);
     if (requestId) {
