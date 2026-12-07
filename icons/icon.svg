@@ -1,1 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#176344"/><stop offset="1" stop-color="#237b54"/></linearGradient><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#eaf5ee"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><path d="M70 154c66-23 127-11 186 28v192c-59-39-120-51-186-28zM442 154c-66-23-127-11-186 28v192c59-39 120-51 186-28z" fill="url(#pg)"/><path d="M256 182v192M101 203c45-10 88-3 127 18M101 247c45-10 88-3 127 18M411 203c-45-10-88-3-127 18M411 247c-45-10-88-3-127 18" fill="none" stroke="#91bda3" stroke-width="9" stroke-linecap="round"/><circle cx="376" cy="351" r="66" fill="#fff"/><circle cx="376" cy="351" r="54" fill="#237b54"/><path d="m347 351 20 20 39-43" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>KKQ - Kehadiran al-Quran</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#269cff"/>
+      <stop offset="1" stop-color="#0754c7"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="108" cy="75" r="390" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#80d0ff" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#80d0ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#eaf4ff"/>
+    </linearGradient>
+    <filter id="book-shadow" x="48" y="130" width="416" height="300" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <filter id="badge-shadow" x="300" y="260" width="156" height="156" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+      <feOffset dy="5"/>
+      <feComponentTransfer>
+        <feFuncA slope=".22" type="linear"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#background)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <path d="M256 68 264 91 287 99 264 108 256 131 248 108 225 99 248 91Z" fill="#e1f4ff" fill-opacity=".92"/>
+  <path d="M82 187c66-24 130-16 174 16 44-32 108-40 174-16v181c-69-20-132-13-174 18-42-31-105-38-174-18z" fill="#063c91" fill-opacity=".38" filter="url(#book-shadow)"/>
+  <path d="M82 174c64-23 125-14 174 16v174c-46-29-108-36-174-17z" fill="url(#page)"/>
+  <path d="M430 174c-64-23-125-14-174 16v174c46-29 108-36 174-17z" fill="url(#page)"/>
+  <path d="M112 216c35-8 71-4 108 12M111 251c36-7 72-3 109 13M110 286c37-5 73-1 110 15M400 216c-35-8-71-4-108 12M401 251c-36-7-72-3-109 13M402 286c-37-5-73-1-110 15" fill="none" stroke="#a9cff4" stroke-linecap="round" stroke-width="7"/>
+  <path d="M256 190v170" fill="none" stroke="#76aee5" stroke-linecap="round" stroke-width="5"/>
+  <g filter="url(#badge-shadow)">
+    <circle cx="376" cy="330" r="59" fill="#34c759" stroke="#fff" stroke-width="13"/>
+    <path d="m349 330 19 19 37-41" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="13"/>
+  </g>
+</svg>
