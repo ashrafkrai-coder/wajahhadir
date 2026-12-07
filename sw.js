@@ -2,7 +2,7 @@
  * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.5.2'; // Sync jelas, semakan imbas wajah dan eksport CSV
+const VERSION = 'v2.5.3'; // UI PWA, prompt pemasangan dan skeleton loading
 const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [
@@ -10,6 +10,7 @@ const PRECACHE = [
   './index.html',
   './style.css',
   './app.js',
+  './pwa.js',
   './face.js',
   './auth.js',
   './app-core.js',

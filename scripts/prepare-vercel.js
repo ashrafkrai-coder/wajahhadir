@@ -9,6 +9,7 @@ const assets = [
   'index.html',
   'style.css',
   'app.js',
+  'pwa.js',
   'face.js',
   'auth.js',
   'app-core.js',

@@ -7,7 +7,7 @@
   
   <!-- Penambahbaikan 2: Menyokong mod gelap/terang sistem operasi secara automatik -->
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#f5f7f4" />
+  <meta name="theme-color" content="#103f2e" />
   <meta name="description" content="Rekod kehadiran Perjumpaan Kelab Kelas Kemahiran al-Quran." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,6 +26,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
   <script defer src="auth.js"></script>
+  <script defer src="pwa.js"></script>
   <title>Kehadiran Kelab Kelas Kemahiran al-Quran (KKQ)</title>
 </head>
 <body>
@@ -81,15 +82,21 @@
 
   <div class="app" hidden>
     <header class="topbar">
-      <a class="brand" href="#dashboard" aria-label="Ke Dashboard">
-        <span class="brand-mark" aria-hidden="true">ق</span>
-        <span><strong>Kelab Kelas Kemahiran al-Quran (KKQ)</strong></span>
+      <a class="brand" href="#dashboard" aria-label="Kelab Kelas Kemahiran al-Quran (KKQ), ke Dashboard">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-title"><strong>Kelab Kelas Kemahiran al-Quran (KKQ)</strong><span class="brand-short" aria-hidden="true">KKQ</span></span>
       </a>
       <div class="top-actions">
         <span id="authUserEmail" class="auth-user-email"></span>
-        <button id="logoutBtn" class="text-button" type="button">Log keluar</button>
-        <span id="netBadge" class="connection"><span class="connection-dot"></span><span id="netText">Dalam talian</span></span>
+        <span id="netBadge" class="connection" role="status" aria-live="polite"><span class="connection-dot" aria-hidden="true"></span><span id="netText">Dalam talian</span></span>
+        <button id="notificationBtn" class="icon-button notification-button" type="button" aria-label="Pemberitahuan" title="Pemberitahuan">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
+        </button>
         <button id="refreshBtn" class="icon-button" type="button" aria-label="Segar semula data" title="Segar semula">↻</button>
+        <button id="logoutBtn" class="text-button" type="button" aria-label="Log keluar" title="Log keluar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
+          <span class="logout-label">Log keluar</span>
+        </button>
       </div>
     </header>
 
@@ -101,7 +108,13 @@
         </div>
         <p id="sheetStatus" class="notice" role="status" aria-live="polite">Menyambung ke Google Sheets…</p>
         <div class="sync-status-row"><p id="localSyncStatus" class="sync-detail" aria-live="polite"></p><button id="syncRetryBtn" class="text-button" type="button" hidden>Cuba sync</button></div>
-        <div class="metrics" aria-label="Ringkasan kehadiran">
+        <div id="dashboardSkeleton" class="metrics metrics-skeleton" aria-hidden="true" hidden>
+          <div class="metric-card metric-skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-copy"><i class="skeleton-line"></i><i class="skeleton-line short"></i></span></div>
+          <div class="metric-card metric-skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-copy"><i class="skeleton-line"></i><i class="skeleton-line short"></i></span></div>
+          <div class="metric-card metric-skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-copy"><i class="skeleton-line"></i><i class="skeleton-line short"></i></span></div>
+          <div class="metric-card metric-skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-copy"><i class="skeleton-line"></i><i class="skeleton-line short"></i></span></div>
+        </div>
+        <div id="dashboardMetrics" class="metrics" aria-label="Ringkasan kehadiran">
           <article class="metric-card"><span class="metric-icon green" aria-hidden="true">✓</span><div><span class="metric-label">Murid berdaftar</span><strong id="metricStudents">0</strong></div></article>
           <article class="metric-card"><span class="metric-icon blue" aria-hidden="true">▦</span><div><span class="metric-label">Sesi bertarikh</span><strong id="metricDated">0 <small>/ 12</small></strong></div></article>
           <article class="metric-card"><span class="metric-icon amber" aria-hidden="true">◷</span><div><span class="metric-label">Rekod kehadiran</span><strong id="metricRecorded">0</strong></div></article>
@@ -116,7 +129,7 @@
 
       <!-- Tab Tidak Aktif: Menggunakan inert untuk menghalang interaksi keyboard/pembaca skrin -->
       <section id="tab-attendance" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnAttendance" aria-hidden="true" inert>
-        <div class="page-heading"><div><p class="eyebrow">REKOD KEHADIRAN</p><h1>Kehadiran</h1><p class="subheading">Imbas wajah atau pilih status setiap murid.</p></div><button id="faceScanBtn" class="button button-primary" type="button">Imbas wajah</button></div>
+        <div class="page-heading"><div><p class="eyebrow">REKOD KEHADIRAN</p><h1>Kehadiran</h1><p class="subheading">Imbas wajah atau pilih status setiap murid.</p></div><button id="faceScanBtn" class="button button-primary face-scan-trigger" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-1.5h4.6L15.5 6h2A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" /><circle cx="12" cy="12.5" r="3.25" /></svg><span>Imbas Wajah</span></button></div>
         <div class="toolbar-card">
           <!-- Penambahbaikan 8: Pilihan lalai yang jelas dan wajib dipilih -->
           <label class="field" for="attendanceSession">
@@ -191,6 +204,15 @@
     </nav>
   </div>
 
+  <aside id="installBanner" class="install-banner" aria-labelledby="installBannerTitle" hidden>
+    <span class="install-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4" /><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
+    </span>
+    <span class="install-copy"><strong id="installBannerTitle">Pasang aplikasi KKQ</strong><span id="installMessage">Akses lebih pantas terus dari skrin utama.</span></span>
+    <button id="installButton" class="install-button" type="button">Pasang</button>
+    <button id="installDismiss" class="install-dismiss" type="button" aria-label="Tutup tawaran pemasangan">×</button>
+  </aside>
+
   <dialog id="faceDialog" class="face-dialog" aria-labelledby="faceDialogTitle">
     <div class="face-dialog-head">
       <div><p class="eyebrow">PENGECAMAN WAJAH</p><h2 id="faceDialogTitle">Imbas kehadiran</h2></div>
@@ -201,6 +223,11 @@
       <!-- Penambahbaikan 10: aria-hidden pada media visual supaya pembaca skrin fokus pada teks status -->
       <video id="faceVideo" playsinline muted autoplay aria-hidden="true"></video>
       <canvas id="faceCanvas" aria-hidden="true"></canvas>
+      <button id="faceCamSwitch" class="icon-button" type="button" aria-label="Tukar kamera depan/belakang">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8h15m-3-3 3 3-3 3M20 16H5m3 3-3-3 3-3" />
+        </svg>
+      </button>
     </div>
     
     <p id="faceStatus" class="notice" role="status" aria-live="polite">Sedia.</p>
@@ -208,8 +235,8 @@
     <div id="faceRecognizedList" class="face-recognized-list" aria-live="polite" hidden></div>
     
     <!-- Penambahbaikan 11: Kotak semak persetujuan privasi eksplisit (PDPA/Etika) -->
-    <label class="consent-checkbox" style="display: flex; align-items: flex-start; gap: 8px; margin: 1rem 0; font-size: 0.9rem; color: #444;">
-      <input type="checkbox" id="faceConsentCheck" required style="margin-top: 4px; accent-color: #2563eb;" />
+    <label class="consent-checkbox">
+      <input type="checkbox" id="faceConsentCheck" required />
       <span>Saya mengesahkan bahawa kebenaran bertulis daripada pihak sekolah dan penjaga murid telah diperoleh untuk pemprosesan data biometrik ini.</span>
     </label>
 
@@ -218,25 +245,9 @@
       <button id="faceCaptureBtn" class="button button-secondary" type="button">Ambil sampel (0)</button>
       <button id="faceSaveBtn" class="button button-primary" type="button" disabled>Simpan templat wajah</button>
     </div>
-    <p class="face-consent-note" style="font-size: 0.8rem; color: #666; margin-top: 1rem;">Kamera akan berhenti sepenuhnya apabila tetingkap ini ditutup.</p>
+    <p class="face-consent-note">Kamera akan berhenti sepenuhnya apabila tetingkap ini ditutup.</p>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-  <script>
-    // Penambahbaikan 12: Pengurusan Service Worker yang lebih robust dengan log dan pengesanan mod PWA
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then(registration => console.log('[PWA] Service Worker berjaya didaftar:', registration.scope))
-          .catch(err => console.warn('[PWA] Pendaftaran Service Worker gagal:', err));
-      });
-    }
-    
-    // Mengesan jika aplikasi dijalankan sebagai PWA yang dipasang (standalone)
-    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
-      document.body.classList.add('pwa-installed');
-    }
-  </script>
 </body>
 </html>

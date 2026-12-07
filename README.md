@@ -8,7 +8,7 @@ Aplikasi web ringkas untuk mengurus senarai murid dan merekod kehadiran bagi 12 
 python -m http.server 8000
 ```
 
-Buka `http://localhost:8000`. Aplikasi ini juga boleh dipasang sebagai PWA. Google Sheets ialah pangkalan data utama; sambungan internet diperlukan untuk log masuk, membaca dan menyimpan data.
+Buka `http://localhost:8000`. Aplikasi ini juga boleh dipasang sebagai PWA melalui banner pemasangan dalam pelayar yang menyokongnya; pemasangan memerlukan HTTPS atau `localhost`. Pada iOS, gunakan **Add to Home Screen** daripada menu kongsi Safari. Google Sheets ialah pangkalan data utama; sambungan internet diperlukan untuk log masuk, membaca dan menyimpan data.
 
 ## Sambung ke Google Sheets
 

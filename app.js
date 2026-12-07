@@ -11,6 +11,7 @@ const PREVIOUS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyE0KJ2Wkp3
 // Penambahbaikan 1: Kunci keadaan untuk mengelakkan pertindihan permintaan rangkaian (Race Condition)
 let isSyncing = false;
 let isSaving = false;
+let hasCompletedInitialSync = false;
 
 function load(key, fallback) {
   try {
@@ -397,6 +398,14 @@ function renderDashboard() {
     : 'Tambah murid dan tetapkan tarikh sesi untuk bermula.';
 }
 
+function setDashboardLoading(loading) {
+  const skeleton = $('dashboardSkeleton');
+  const metrics = $('dashboardMetrics');
+  if (!skeleton || !metrics) return;
+  skeleton.hidden = !loading;
+  metrics.hidden = loading;
+}
+
 function renderStudents() {
   const filtered = studentClass ? students.filter((student) => student.kelas === studentClass) : students;
   $('studentCount').textContent = String(students.length);
@@ -517,6 +526,8 @@ async function syncFromSheet(silent = false) {
     if (!flushed || pendingOperations().length) return false;
   }
   
+  const showSkeleton = !hasCompletedInitialSync && students.length === 0 && Object.keys(attendance).length === 0;
+  if (showSkeleton) setDashboardLoading(true);
   isSyncing = true;
   setSheetStatus('Menyegerakkan data Google Sheets…');
   
@@ -548,6 +559,8 @@ async function syncFromSheet(silent = false) {
     if (!silent) showToast(`Gagal menyegerakkan: ${error.message}`, 'error');
     return false;
   } finally {
+    hasCompletedInitialSync = true;
+    setDashboardLoading(false);
     isSyncing = false;
     renderLocalSyncStatus();
   }
@@ -830,6 +843,7 @@ $('loadDatesBtn').addEventListener('click', () => syncFromSheet(false));
 $('saveAttendanceBtn').addEventListener('click', saveAttendanceToSheet);
 $('exportCsvBtn').addEventListener('click', exportAttendanceCsv);
 $('refreshBtn').addEventListener('click', () => syncFromSheet(false));
+$('notificationBtn').addEventListener('click', () => showToast('Tiada pemberitahuan baharu.', 'success'));
 $('syncRetryBtn').addEventListener('click', () => syncFromSheet(false));
 $('attendanceSyncRetryBtn').addEventListener('click', () => syncFromSheet(false));
 $('dashboardSettingsBtn').addEventListener('click', () => switchTab('settings'));
