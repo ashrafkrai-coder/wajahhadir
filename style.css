@@ -770,7 +770,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 /* Rombakan UI KKQ */
-.app { padding-bottom: calc(88px + var(--safe-bottom)); }
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto;
+  overflow: visible;
+  padding-bottom: calc(88px + var(--safe-bottom));
+  touch-action: pan-y;
+}
+html, body, .main, .tab-panel { touch-action: pan-y; }
+.main, .tab-panel { height: auto; overflow: visible; }
 .topbar {
   height: calc(68px + var(--safe-top));
   padding: var(--safe-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
@@ -859,8 +868,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .text-button { min-height: 44px; padding: 7px 9px; font-size: 12px; }
 .search-field input, .select-filter select { min-height: 48px; border-color: var(--line); border-radius: 12px; background: var(--surface); }
 
-.session-list, .student-list { max-height: none; overflow: hidden; border-radius: 16px; }
-#studentList, #attendanceList { max-height: none; }
+.session-list, .student-list {
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior-y: auto;
+  border-radius: 16px;
+}
+#studentList, #attendanceList { max-height: none; overflow: visible; overscroll-behavior-y: auto; }
 .session-row {
   grid-template-columns: 34px minmax(0, 1fr) minmax(92px, auto);
   align-items: center;
@@ -930,7 +944,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .save-students-button { min-height: 44px; padding: 7px 13px; border-radius: 999px; background: var(--green-soft); font-size: 12px; white-space: nowrap; }
 .button-row { gap: 9px; }
 .button-row .button { flex: 1 1 auto; }
-.date-grid { grid-template-columns: 1fr; gap: 8px; max-height: none; overflow: visible; }
+.date-grid { grid-template-columns: 1fr; gap: 8px; max-height: none; overflow: visible; overscroll-behavior-y: auto; }
 .date-item { grid-template-columns: minmax(72px, 0.28fr) minmax(0, 1fr); gap: 10px; min-height: 54px; padding: 6px 10px; border-radius: 12px; }
 .date-item label { font-size: 13px; }
 .date-item input { min-height: 44px; padding: 5px 4px; }

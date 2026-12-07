@@ -2,7 +2,7 @@
  * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.5.5'; // Rombakan UI KKQ
+const VERSION = 'v2.5.6'; // Skrol penuh skrin untuk semua tab
 const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [
