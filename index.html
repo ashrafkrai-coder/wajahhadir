@@ -100,6 +100,7 @@
           <div><p class="eyebrow">RINGKASAN</p><h1>Dashboard</h1><p class="subheading">Pantau kehadiran setiap perjumpaan.</p></div>
         </div>
         <p id="sheetStatus" class="notice" role="status" aria-live="polite">Menyambung ke Google Sheets…</p>
+        <div class="sync-status-row"><p id="localSyncStatus" class="sync-detail" aria-live="polite"></p><button id="syncRetryBtn" class="text-button" type="button" hidden>Cuba sync</button></div>
         <div class="metrics" aria-label="Ringkasan kehadiran">
           <article class="metric-card"><span class="metric-icon green" aria-hidden="true">✓</span><div><span class="metric-label">Murid berdaftar</span><strong id="metricStudents">0</strong></div></article>
           <article class="metric-card"><span class="metric-icon blue" aria-hidden="true">▦</span><div><span class="metric-label">Sesi bertarikh</span><strong id="metricDated">0 <small>/ 12</small></strong></div></article>
@@ -107,7 +108,8 @@
           <article class="metric-card"><span class="metric-icon violet" aria-hidden="true">%</span><div><span class="metric-label">Purata kehadiran</span><strong id="metricRate">—</strong></div></article>
         </div>
 
-        <div class="section-heading"><div><p class="eyebrow">SEPANJANG TAHUN</p><h2>12 perjumpaan</h2></div><button id="dashboardSettingsBtn" class="text-button" type="button">Tetapkan tarikh</button></div>
+        <div class="section-heading"><div><p class="eyebrow">SEPANJANG TAHUN</p><h2>12 perjumpaan</h2></div><div class="dashboard-actions"><button id="exportCsvBtn" class="button button-secondary" type="button">Eksport CSV</button><button id="dashboardSettingsBtn" class="text-button" type="button">Tetapkan tarikh</button></div></div>
+        <label class="search-field session-search"><span class="sr-only">Cari sesi atau tarikh</span><input id="dashboardSessionSearch" type="search" placeholder="Cari sesi atau tarikh" autocomplete="off" /></label>
         <div id="dashboardSessions" class="session-list"></div>
         <p id="dashboardEmpty" class="empty-state" hidden>Tambah murid dan tetapkan tarikh sesi untuk bermula.</p>
       </section>
@@ -129,10 +131,10 @@
           <label class="search-field"><span class="sr-only">Cari nama murid</span><input id="studentSearch" type="search" placeholder="Cari nama murid" autocomplete="off" /></label>
           <label class="select-filter"><span class="sr-only">Tapis mengikut kelas</span><select id="attendanceClassFilter" aria-label="Tapis mengikut kelas"><option value="">Semua kelas</option></select></label>
         </div>
-        <div class="attendance-summary"><div><strong id="attendanceProgress">0 / 0</strong><span>status direkod</span></div><div class="progress-track"><span id="attendanceProgressBar"></span></div><button id="markAllPresentBtn" class="text-button" type="button">Tandakan semua hadir</button></div>
+        <div class="attendance-summary"><div><strong id="attendanceProgress">0 / 0</strong><span>status direkod</span></div><div class="progress-track"><span id="attendanceProgressBar"></span></div><div class="attendance-counts" aria-live="polite"><span>Hadir <strong id="attendancePresentCount">0</strong></span><span>Tidak hadir <strong id="attendanceAbsentCount">0</strong></span><span>Belum <strong id="attendanceUnmarkedCount">0</strong></span></div><button id="markAllPresentBtn" class="text-button" type="button">Tandakan semua hadir</button></div>
         <div id="attendanceList" class="student-list"></div>
         <p id="attendanceEmpty" class="empty-state" hidden>Tiada murid dijumpai. Tambah murid atau ubah tapisan.</p>
-        <div class="sticky-actions"><button id="saveAttendanceBtn" class="button button-primary" type="button" disabled>Simpan ke Google Sheets</button><span id="saveHint" class="action-hint">Tandakan semua murid sebelum menyimpan.</span></div>
+        <div class="sticky-actions"><button id="saveAttendanceBtn" class="button button-primary" type="button" disabled>Simpan ke Google Sheets</button><span id="saveHint" class="action-hint">Tandakan semua murid sebelum menyimpan.</span><span id="attendanceSyncStatus" class="sync-detail" aria-live="polite"></span><button id="attendanceSyncRetryBtn" class="text-button" type="button" hidden>Cuba sync</button></div>
       </section>
 
       <section id="tab-students" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnStudents" aria-hidden="true" inert>
@@ -202,7 +204,8 @@
     </div>
     
     <p id="faceStatus" class="notice" role="status" aria-live="polite">Sedia.</p>
-    <p id="faceScanNotice" class="helper-text">Lihat kamera seorang demi seorang. Selepas padanan stabil, status mereka ditandakan hadir. Tekan Selesai imbas untuk menandakan murid yang tidak dikesan sebagai tidak hadir, kemudian semak dan simpan rekod.</p>
+    <p id="faceScanNotice" class="helper-text">Kamera mengesan beberapa wajah serentak. Nama yang sepadan akan disenaraikan untuk semakan guru sebelum kehadiran direkodkan. Murid yang tidak dikesan kekal belum ditandakan.</p>
+    <div id="faceRecognizedList" class="face-recognized-list" aria-live="polite" hidden></div>
     
     <!-- Penambahbaikan 11: Kotak semak persetujuan privasi eksplisit (PDPA/Etika) -->
     <label class="consent-checkbox" style="display: flex; align-items: flex-start; gap: 8px; margin: 1rem 0; font-size: 0.9rem; color: #444;">
@@ -210,7 +213,7 @@
       <span>Saya mengesahkan bahawa kebenaran bertulis daripada pihak sekolah dan penjaga murid telah diperoleh untuk pemprosesan data biometrik ini.</span>
     </label>
 
-    <div id="faceScanControls" class="button-row"><button id="faceFinishScanBtn" class="button button-secondary" type="button">Selesai imbas</button></div>
+    <div id="faceScanControls" class="button-row face-scan-controls"><button id="faceFinishScanBtn" class="button button-secondary" type="button">Hentikan imbas &amp; semak</button><button id="faceConfirmBtn" class="button button-primary" type="button" disabled>Sahkan hadir (0)</button></div>
     <div id="faceEnrollControls" class="button-row" hidden>
       <button id="faceCaptureBtn" class="button button-secondary" type="button">Ambil sampel (0)</button>
       <button id="faceSaveBtn" class="button button-primary" type="button" disabled>Simpan templat wajah</button>

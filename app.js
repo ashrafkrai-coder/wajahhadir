@@ -2,7 +2,7 @@ import { escapeHtml, normalizeSessions, uniqueNames } from './app-core.js';
 import { initFaceAttendance } from './face.js';
 
 const $ = (id) => document.getElementById(id);
-const STORAGE = { settings: 'hw.settings', students: 'hw.students', data: 'hw.localData', outbox: 'hw.outbox' };
+const STORAGE = { settings: 'hw.settings', students: 'hw.students', data: 'hw.localData', outbox: 'hw.outbox', syncMeta: 'hw.syncMeta' };
 const DEFAULTS = {
   scriptUrl: 'https://script.google.com/macros/s/AKfycbyVrq1wK7V2npFU1zhYK6J4oXzzGiN9ZWHi36DZwBQLee4tUXGb8kE9CZpqjZB3mSN74w/exec'
 };
@@ -71,11 +71,37 @@ let selectedSession = 0;
 let attendanceClass = '';
 let attendanceQuery = '';
 let studentClass = '';
+let dashboardSessionQuery = '';
 let toastTimer = 0;
 let pendingSyncTimer = 0;
 
 function persistLocalData() {
-  store(STORAGE.data, { attendance, sessions, savedAt: new Date().toISOString() });
+  if (store(STORAGE.data, { attendance, sessions, savedAt: new Date().toISOString() })) markLocalSave();
+  renderLocalSyncStatus();
+}
+
+function markLocalSave() {
+  store(STORAGE.syncMeta, { savedAt: new Date().toISOString() });
+}
+
+function renderLocalSyncStatus() {
+  const queued = pendingOperations().length;
+  const savedAt = load(STORAGE.syncMeta, {}).savedAt;
+  const time = savedAt ? new Date(savedAt).toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }) : '';
+  const message = !navigator.onLine
+    ? `Luar talian · ${queued ? `${queued} perubahan menunggu sync` : 'perubahan baharu akan disimpan pada peranti'}`
+    : queued ? `Menyegerakkan ${queued} perubahan…` : `Disegerakkan · ${time ? `simpanan peranti ${time}` : 'tiada perubahan menunggu'}`;
+  ['localSyncStatus', 'attendanceSyncStatus'].forEach((id) => {
+    const target = $(id);
+    if (!target) return;
+    target.textContent = message;
+    target.classList.toggle('has-pending', queued > 0);
+    target.classList.toggle('is-offline', !navigator.onLine);
+  });
+  ['syncRetryBtn', 'attendanceSyncRetryBtn'].forEach((id) => {
+    const button = $(id);
+    if (button) button.hidden = !queued || !navigator.onLine || isSyncing;
+  });
 }
 
 function pendingOperations() {
@@ -90,7 +116,9 @@ function queueOperation(action, payload, key) {
   if (index >= 0) queue[index] = operation;
   else queue.push(operation);
   if (!store(STORAGE.outbox, queue)) return false;
+  markLocalSave();
   setSheetStatus(`${queue.length} perubahan disimpan pada peranti dan menunggu sync.`, '');
+  renderLocalSyncStatus();
   if (navigator.onLine) schedulePendingSync();
   return true;
 }
@@ -114,6 +142,7 @@ async function flushPendingOperations() {
       if (completedIndex >= 0) {
         latestQueue.splice(completedIndex, 1);
         store(STORAGE.outbox, latestQueue);
+        renderLocalSyncStatus();
       }
     }
     if (!pendingOperations().length) setSheetStatus('Semua perubahan setempat telah disegerakkan.', 'success');
@@ -123,6 +152,7 @@ async function flushPendingOperations() {
     return false;
   } finally {
     isSyncing = false;
+    renderLocalSyncStatus();
   }
 }
 
@@ -158,6 +188,7 @@ function setSheetStatus(message, type = '') {
     badge.textContent = type === 'success' ? 'Disambungkan' : type === 'error' ? 'Perlu semakan' : 'Belum disahkan';
     badge.classList.toggle('connected', type === 'success');
   }
+  renderLocalSyncStatus();
 }
 
 function getEndpoint() {
@@ -294,9 +325,14 @@ function renderAttendance() {
 
   const recorded = visible.filter((student) => records[student.id] && ['Hadir', 'Tidak Hadir'].includes(records[student.id].status)).length;
   const complete = visible.length > 0 && recorded === visible.length;
+  const present = visible.filter((student) => records[student.id]?.status === 'Hadir').length;
+  const absent = visible.filter((student) => records[student.id]?.status === 'Tidak Hadir').length;
   const dateIsSet = Boolean(sessions[selectedSession].tarikh);
   
   $('attendanceProgress').textContent = `${recorded} / ${visible.length}`;
+  $('attendancePresentCount').textContent = String(present);
+  $('attendanceAbsentCount').textContent = String(absent);
+  $('attendanceUnmarkedCount').textContent = String(visible.length - recorded);
   $('attendanceProgressBar').style.width = `${visible.length ? Math.round((recorded / visible.length) * 100) : 0}%`;
   
   const saveBtn = $('saveAttendanceBtn');
@@ -330,7 +366,7 @@ function renderDashboard() {
   let allPresent = 0;
   let allRecorded = 0;
   
-  $('dashboardSessions').innerHTML = sessions.map((session, index) => {
+  const sessionRows = sessions.map((session, index) => {
     const summary = sessionSummary(index);
     allPresent += summary.present;
     allRecorded += summary.recorded;
@@ -345,13 +381,20 @@ function renderDashboard() {
       <span><strong class="session-name">${sessionName(index)}</strong><small class="session-date">${escapeHtml(formatDate(session.tarikh))}</small></span>
       <span class="session-stats"><strong>${summary.recorded ? `${summary.percent}% hadir` : 'Belum direkod'}</strong><span>${escapeHtml(detail)}</span><span class="session-progress"><span style="width:${progress}%"></span></span></span>
     </article>`;
-  }).join('');
+  });
+  const visibleRows = sessionRows.filter((row) => !dashboardSessionQuery || row.toLocaleLowerCase().includes(dashboardSessionQuery));
+  $('dashboardSessions').innerHTML = visibleRows.join('');
   
   $('metricStudents').textContent = String(students.length);
   $('metricDated').innerHTML = `${dated} <small>/ 12</small>`;
   $('metricRecorded').textContent = String(allRecorded);
   $('metricRate').textContent = allRecorded ? `${Math.round((allPresent / allRecorded) * 100)}%` : '—';
-  $('dashboardEmpty').hidden = students.length > 0 && dated > 0;
+  $('dashboardEmpty').hidden = dashboardSessionQuery
+    ? visibleRows.length > 0
+    : students.length > 0 && dated > 0;
+  $('dashboardEmpty').textContent = dashboardSessionQuery
+    ? 'Tiada sesi atau tarikh yang sepadan dengan carian.'
+    : 'Tambah murid dan tetapkan tarikh sesi untuk bermula.';
 }
 
 function renderStudents() {
@@ -391,6 +434,8 @@ function cacheStudents() {
     // dan sebagai langkah privasi tambahan. Data wajah hanya selamat di Google Sheets.
     const safeStudents = students.map(({ id, nama, kelas }) => ({ id, nama, kelas }));
     localStorage.setItem(STORAGE.students, JSON.stringify(safeStudents));
+    markLocalSave();
+    renderLocalSyncStatus();
   } catch (error) {
     console.warn('[Cache] Senarai murid tidak dapat disimpan pada peranti ini:', error);
   }
@@ -504,6 +549,7 @@ async function syncFromSheet(silent = false) {
     return false;
   } finally {
     isSyncing = false;
+    renderLocalSyncStatus();
   }
 }
 
@@ -580,7 +626,7 @@ function queueAttendanceSync(sessionIndex = selectedSession) {
   }, 'kehadiran:' + sessionName(sessionIndex));
 }
 
-function setStudentStatus(studentId, status) {
+function setStudentStatus(studentId, status, redraw = true, sync = true) {
   const records = currentSessionRecords();
   const previous = records[studentId] || {};
   records[studentId] = {
@@ -589,10 +635,12 @@ function setStudentStatus(studentId, status) {
     masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
     kaedah: 'manual'
   };
-  persistLocalData();
-  queueAttendanceSync();
-  renderAttendance();
-  renderDashboard();
+  if (redraw || sync) persistLocalData();
+  if (sync) queueAttendanceSync();
+  if (redraw) {
+    renderAttendance();
+    renderDashboard();
+  }
 }
 
 async function saveAttendanceToSheet() {
@@ -612,6 +660,33 @@ async function saveAttendanceToSheet() {
   }, 'kehadiran:' + sessionName(selectedSession));
   showToast(navigator.onLine ? 'Kehadiran disimpan dan sedang disegerakkan.' : 'Kehadiran disimpan pada peranti dan akan disegerakkan apabila internet tersedia.', 'success');
   renderDashboard();
+}
+
+function exportAttendanceCsv() {
+  if (!students.length) return showToast('Tiada senarai murid untuk dieksport.', 'error');
+  const rows = [['Nama murid', 'Kelas', 'Sesi', 'Tarikh', 'Status', 'Masa', 'Kaedah']];
+  sessions.forEach((session, index) => {
+    const records = attendance[sessionName(index)] || {};
+    students.forEach((student) => {
+      const record = records[student.id];
+      if (!record?.status) return;
+      rows.push([student.nama, student.kelas || '', sessionName(index), session.tarikh || '', record.status, record.masa || '', record.kaedah || 'manual']);
+    });
+  });
+  const csv = rows.map((row) => row.map((value) => {
+    let cell = String(value ?? '');
+    if (/^[=+@\-\t\r]/.test(cell)) cell = `'${cell}`;
+    return `"${cell.replaceAll('"', '""')}"`;
+  }).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `rekod-kehadiran-kkq-${new Date().toLocaleDateString('sv-SE')}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`${rows.length - 1} rekod dieksport dalam CSV.`, 'success');
 }
 
 async function saveStudentFace(studentId, wajah) {
@@ -635,39 +710,20 @@ async function deleteStudentFace(studentId) {
 initFaceAttendance({
   students: () => students,
   selectedStudent: (id) => students.find((student) => student.id === id),
-  setPresent: (id, name) => {
+  isPresent: (id) => currentSessionRecords()[id]?.status === 'Hadir',
+  confirmPresent: (confirmedStudents) => {
     const records = currentSessionRecords();
-    if (records[id]?.status === 'Hadir') return;
-    records[id] = {
-      ...(records[id] || {}),
-      status: 'Hadir',
-      masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
-      kaedah: 'wajah'
-    };
-    persistLocalData();
-    queueAttendanceSync();
-    renderAttendance();
-    renderDashboard();
-    showToast(`Hadir melalui imbasan: ${name}`, 'success');
-  },
-  setUnmarkedAbsent: () => {
-    const records = currentSessionRecords();
-    let markedCount = 0;
-    students.forEach((student) => {
-      if (!records[student.id]?.status) {
-        records[student.id] = {
-          status: 'Tidak Hadir',
-          masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
-          kaedah: 'wajah'
-        };
-        markedCount++;
-      }
+    const now = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const newlyPresent = confirmedStudents.filter((student) => records[student.id]?.status !== 'Hadir');
+    newlyPresent.forEach((student) => {
+      records[student.id] = { ...(records[student.id] || {}), status: 'Hadir', masa: now, kaedah: 'wajah' };
     });
+    if (!newlyPresent.length) return showToast('Semua nama yang disahkan sudah ditandakan hadir.', 'success');
     persistLocalData();
     queueAttendanceSync();
     renderAttendance();
     renderDashboard();
-    showToast(markedCount > 0 ? `${markedCount} murid ditandakan tidak hadir.` : 'Semua murid sudah mempunyai status.', 'success');
+    showToast(`${newlyPresent.length} murid disahkan hadir melalui imbasan.`, 'success');
   },
   saveFace: saveStudentFace,
   deleteFace: deleteStudentFace,
@@ -729,6 +785,11 @@ $('studentSearch').addEventListener('input', (event) => {
   renderAttendance();
 });
 
+$('dashboardSessionSearch').addEventListener('input', (event) => {
+  dashboardSessionQuery = event.target.value.trim().toLocaleLowerCase();
+  renderDashboard();
+});
+
 $('studentClassFilter').addEventListener('change', (event) => {
   studentClass = event.target.value;
   renderStudents();
@@ -740,7 +801,11 @@ $('attendanceList').addEventListener('click', (event) => {
 });
 
 $('markAllPresentBtn').addEventListener('click', () => {
-  filteredAttendanceStudents().forEach((student) => setStudentStatus(student.id, 'Hadir'));
+  filteredAttendanceStudents().forEach((student) => setStudentStatus(student.id, 'Hadir', false, false));
+  persistLocalData();
+  queueAttendanceSync();
+  renderAttendance();
+  renderDashboard();
   showToast('Semua murid dalam tapisan ditandakan hadir.', 'success');
 });
 
@@ -763,7 +828,10 @@ $('btnLoadSheet').addEventListener('click', loadStudentsFromSheet);
 $('saveDatesBtn').addEventListener('click', saveDatesToSheet);
 $('loadDatesBtn').addEventListener('click', () => syncFromSheet(false));
 $('saveAttendanceBtn').addEventListener('click', saveAttendanceToSheet);
+$('exportCsvBtn').addEventListener('click', exportAttendanceCsv);
 $('refreshBtn').addEventListener('click', () => syncFromSheet(false));
+$('syncRetryBtn').addEventListener('click', () => syncFromSheet(false));
+$('attendanceSyncRetryBtn').addEventListener('click', () => syncFromSheet(false));
 $('dashboardSettingsBtn').addEventListener('click', () => switchTab('settings'));
 
 $('saveConnectionBtn').addEventListener('click', () => {
@@ -783,6 +851,7 @@ window.addEventListener('online', () => {
   $('netBadge').classList.remove('offline');
   $('netText').textContent = 'Dalam talian';
   setSheetStatus('Sambungan internet pulih. Menyegerakkan data…', 'success');
+  renderLocalSyncStatus();
   syncFromSheet(true);
 });
 
@@ -793,6 +862,7 @@ window.addEventListener('offline', () => {
   setSheetStatus(queued
     ? `${queued} perubahan disimpan pada peranti dan menunggu internet untuk sync.`
     : 'Luar talian. Perubahan setempat akan disegerakkan apabila internet tersedia.', 'error');
+  renderLocalSyncStatus();
 });
 
 // Inisialisasi Aplikasi
@@ -807,4 +877,5 @@ if (!navigator.onLine) {
 }
 
 renderAll();
+renderLocalSyncStatus();
 syncFromSheet(true);

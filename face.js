@@ -7,8 +7,9 @@ const DISTANCE_LIMIT = 0.5;
 const MATCH_MARGIN = 0.03;
 const DETECTION_INTERVAL = 250; // Penambahbaikan 1: Throttle pengesanan untuk menjimatkan bateri/CPU
 
-export function initFaceAttendance({ students, selectedStudent, setPresent, setUnmarkedAbsent, saveFace, deleteFace, notify }) {
+export function initFaceAttendance({ students, selectedStudent, isPresent, confirmPresent, saveFace, deleteFace, notify }) {
   const $ = (id) => document.getElementById(id);
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
   const dialog = $('faceDialog');
   const video = $('faceVideo');
   const canvas = $('faceCanvas');
@@ -25,6 +26,18 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
   let lastDetectionTime = 0;
   let lastDetectionResult = null; // Penambahbaikan 3: Simpan hasil pengesanan terkini untuk butang 'Ambil sampel'
   let hits = new Map();
+  let identified = new Map();
+  let dismissed = new Set();
+
+  function renderIdentified() {
+    const list = $('faceRecognizedList');
+    const confirm = $('faceConfirmBtn');
+    const entries = [...identified.values()];
+    list.hidden = mode !== 'scan' || entries.length === 0;
+    list.innerHTML = entries.map(({ student }) => `<div class="face-recognized-row"><span><strong>${escapeHtml(student.nama)}</strong><small>${escapeHtml(student.kelas || 'Kelas belum ditetapkan')}</small></span><button type="button" class="text-button danger-text" data-face-remove="${escapeHtml(student.id)}">Buang</button></div>`).join('');
+    confirm.disabled = entries.length === 0;
+    confirm.textContent = `Sahkan hadir (${entries.length})`;
+  }
 
   function setStatus(message, error = false) {
     status.textContent = message;
@@ -145,6 +158,7 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
           }
         } else {
           const seen = new Set();
+          const matchedThisFrame = new Set();
           const recognized = [];
           
           for (const result of results) {
@@ -163,14 +177,28 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
             }
             
             const id = match.student.id;
+            const alreadyPresent = isPresent(id);
+            const alreadyStaged = identified.has(id);
+            const wasDismissed = dismissed.has(id);
+            if (alreadyStaged || wasDismissed || alreadyPresent) {
+              ctx.fillStyle = '#38c878';
+              ctx.font = `600 ${Math.max(14, canvas.width / 40)}px system-ui`;
+              const note = alreadyPresent ? 'telah hadir' : wasDismissed ? 'diabaikan' : 'untuk semakan';
+              ctx.fillText(`${match.student.nama} · ${note}`, box.x, Math.max(18, box.y - 8));
+              continue;
+            }
             seen.add(id);
-            hits.set(id, (hits.get(id) || 0) + 1);
+            if (!matchedThisFrame.has(id)) {
+              matchedThisFrame.add(id);
+              hits.set(id, (hits.get(id) || 0) + 1);
+            }
             
             let label = `${match.student.nama} (${hits.get(id)}/3)`;
             if (hits.get(id) >= 3) {
-              setPresent(id, match.student.nama);
+              identified.set(id, { student: match.student });
+              renderIdentified();
               recognized.push(match.student.nama);
-              label = `${match.student.nama} ✓`;
+              label = `${match.student.nama} · semak`;
               hits.delete(id); // Reset selepas berjaya
             }
             
@@ -187,7 +215,7 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
           }
           
           if (recognized.length > 0) {
-            setStatus(`Berjaya: ${[...new Set(recognized)].join(', ')}`);
+            setStatus(`Padanan untuk disemak: ${[...new Set(recognized)].join(', ')}`);
           } else if (results.length > 0) {
             setStatus(`${results.length} wajah dikesan. Menunggu pengesahan stabil…`);
           } else {
@@ -229,12 +257,18 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
     targetStudent = student;
     samples = [];
     hits.clear();
+    identified.clear();
+    dismissed.clear();
     lastDetectionResult = null;
     
     $('faceDialogTitle').textContent = mode === 'enrol' ? `Daftar wajah: ${student.nama}` : 'Imbas kehadiran';
     $('faceEnrollControls').hidden = mode !== 'enrol';
     $('faceScanNotice').hidden = mode !== 'scan';
     $('faceScanControls').hidden = mode !== 'scan';
+    dialog.classList.toggle('is-scan', mode === 'scan');
+    $('faceRecognizedList').hidden = mode !== 'scan';
+    $('faceFinishScanBtn').disabled = false;
+    renderIdentified();
     
     const captureBtn = $('faceCaptureBtn');
     const saveBtn = $('faceSaveBtn');
@@ -308,9 +342,26 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
   $('faceDialogClose').addEventListener('click', () => dialog.close());
   
   $('faceFinishScanBtn').addEventListener('click', () => {
-    if (!confirm('Tandakan semua murid yang belum dikesan sebagai "Tidak Hadir" untuk sesi ini?')) return;
-    setUnmarkedAbsent();
+    closeCamera();
+    $('faceFinishScanBtn').disabled = true;
+    setStatus(identified.size
+      ? 'Semak nama murid yang dikesan. Buang padanan yang salah, kemudian sahkan kehadiran.'
+      : 'Tiada nama disahkan. Rekod kehadiran tidak diubah.');
+  });
+
+  $('faceConfirmBtn').addEventListener('click', () => {
+    const confirmed = [...identified.values()].map(({ student }) => student);
+    if (!confirmed.length) return;
+    confirmPresent(confirmed);
     dialog.close();
+  });
+
+  $('faceRecognizedList').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-face-remove]');
+    if (!button) return;
+    identified.delete(button.dataset.faceRemove);
+    dismissed.add(button.dataset.faceRemove);
+    renderIdentified();
   });
   
   dialog.addEventListener('close', () => { 
@@ -318,6 +369,9 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
     targetStudent = null; 
     samples = []; 
     hits.clear();
+    identified.clear();
+    dismissed.clear();
+    dialog.classList.remove('is-scan');
   });
 
   $('faceConsentCheck').addEventListener('change', () => {
