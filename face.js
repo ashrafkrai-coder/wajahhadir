@@ -24,10 +24,11 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
   let loopRunning = false;
   let detectionBusy = false;
   let lastDetectionTime = 0;
-  let lastDetectionResult = null; // Penambahbaikan 3: Simpan hasil pengesanan terkini untuk butang 'Ambil sampel'
+  let lastDetectionResult = null;
   let hits = new Map();
   let identified = new Map();
   let dismissed = new Set();
+  let facingMode = 'user';
 
   function renderIdentified() {
     const list = $('faceRecognizedList');
@@ -71,7 +72,7 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
     
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: 'user' }, width: { ideal: 960 }, height: { ideal: 720 } }
+      video: { facingMode: { ideal: facingMode }, width: { ideal: 960 }, height: { ideal: 720 } }
     });
     
     // Penambahbaikan 4: Pasang listener SEBELUM menetapkan srcObject untuk mengelakkan race condition
@@ -102,6 +103,16 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
     video.srcObject = null;
     if (canvas.width > 0 && canvas.height > 0) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  async function switchCamera() {
+    facingMode = facingMode === 'user' ? 'environment' : 'user';
+    if (loopRunning) {
+      closeCamera();
+      await openCamera();
+      loopRunning = true;
+      frame();
     }
   }
 
@@ -349,6 +360,14 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
       : 'Tiada nama disahkan. Rekod kehadiran tidak diubah.');
   });
 
+  $('faceCamSwitch').addEventListener('click', () => {
+    setStatus(facingMode === 'user' ? 'Tukar ke kamera belakang…' : 'Tukar ke kamera depan…');
+    switchCamera().catch((error) => {
+      setStatus('Gagal menukar kamera: ' + error.message, true);
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+    });
+  });
+
   $('faceConfirmBtn').addEventListener('click', () => {
     const confirmed = [...identified.values()].map(({ student }) => student);
     if (!confirmed.length) return;
@@ -371,6 +390,7 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
     hits.clear();
     identified.clear();
     dismissed.clear();
+    facingMode = 'user';
     dialog.classList.remove('is-scan');
   });
 
