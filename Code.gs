@@ -20,7 +20,7 @@ const SHEET_TETAPAN = 'Tetapan';
 const SHEET_AKAUN = 'Akaun';
 const SHEET_SESI_LOG_MASUK = 'SesiLogMasuk';
 const PREFIX_JADUAL = 'Jadual';
-const ITERASI_KATA_LALUAN = 120000;
+const ITERASI_KATA_LALUAN = 10000;
 const TEMPOH_SESI_MS = 24 * 60 * 60 * 1000;
 
 const HEADERS = ['Tarikh', 'Sesi', 'Kelas', 'Bil', 'Nama', 'Status', 'Masa', 'Kaedah', 'Dikemas kini', 'ID Murid'];
@@ -87,11 +87,11 @@ function cariAkaun_(email) {
   const sh = getAkaunSheet_();
   const last = sh.getLastRow();
   if (last < 2) return null;
-  const rows = sh.getRange(2, 1, last - 1, 5).getValues();
-  for (let i = 0; i < rows.length; i++) {
-    if (String(rows[i][0]).toLowerCase() === email) return { row: i + 2, data: rows[i] };
-  }
-  return null;
+  const match = sh.getRange(2, 1, last - 1, 1).createTextFinder(email).matchEntireCell(true).matchCase(false).findNext();
+  if (!match) return null;
+  const row = match.getRow();
+  const data = sh.getRange(row, 1, 1, 5).getValues()[0];
+  return { row: row, data: data };
 }
 
 function bersihkanSesiLuput_() {
@@ -103,7 +103,6 @@ function bersihkanSesiLuput_() {
 }
 
 function ciptaSesi_(email) {
-  bersihkanSesiLuput_();
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   const expires = new Date(Date.now() + TEMPOH_SESI_MS).toISOString();
   getSesiLogMasukSheet_().appendRow([hashSesi_(token), email, expires]);
@@ -149,6 +148,10 @@ function logMasuk_(emailValue, passwordValue) {
     throw new Error('E-mel atau kata laluan tidak betul.');
   }
   attempts.cache.remove(attempts.key);
+  if (account && iterations > ITERASI_KATA_LALUAN) {
+    const upgradedHash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
+    getAkaunSheet_().getRange(account.row, 3, 1, 2).setValues([[upgradedHash, ITERASI_KATA_LALUAN]]);
+  }
   return ciptaSesi_(email);
 }
 
