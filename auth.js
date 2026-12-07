@@ -81,11 +81,12 @@ async function api(action, payload = {}, sessionToken = '') {
     throw new Error('Tiada sambungan internet. Sila sambungkan ke rangkaian dan cuba lagi.');
   }
 
+  const requestTimeout = action === 'login' || action === 'register' ? 60000 : 30000;
   const response = await fetchWithTimeout(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ ...payload, action, sessionToken })
-  });
+  }, requestTimeout);
 
   let result;
   try {
