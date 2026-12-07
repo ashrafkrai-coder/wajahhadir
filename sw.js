@@ -2,7 +2,7 @@
  * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.5.0'; // Dinaikkan untuk sokongan cache dan sync luar talian
+const VERSION = 'v2.5.1'; // Muat semula pembaikan persetujuan kamera
 const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [

@@ -206,14 +206,25 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
     requestAnimationFrame(frame);
   }
 
-  async function open(modeName, student = null) {
-    // Penambahbaikan 6: Semak persetujuan privasi sebelum membuka kamera
-    const consentCheck = $('faceConsentCheck');
-    if (consentCheck && !consentCheck.checked) {
-      notify('Sila tandakan kotak persetujuan privasi data wajah terlebih dahulu.', 'error');
-      return;
+  async function startCamera() {
+    if (loopRunning || stream || !dialog.open) return;
+    try {
+      await ensureModels();
+      setStatus('Meminta kebenaran kamera...');
+      await openCamera();
+      loopRunning = true;
+      frame();
+    } catch (error) {
+      closeCamera();
+      const msg = error.name === 'NotAllowedError'
+        ? 'Akses kamera ditolak. Sila benarkan kamera dalam tetapan pelayar.'
+        : error.message;
+      setStatus(msg, true);
+      notify(msg, 'error');
     }
+  }
 
+  async function open(modeName, student = null) {
     mode = modeName;
     targetStudent = student;
     samples = [];
@@ -232,21 +243,12 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
     captureBtn.textContent = 'Ambil sampel (0)';
     
     if (!dialog.open) dialog.showModal();
-    
-    try {
-      await ensureModels();
-      setStatus('Meminta kebenaran kamera…');
-      await openCamera();
-      loopRunning = true;
-      frame();
-    } catch (error) {
-      closeCamera();
-      const msg = error.name === 'NotAllowedError' 
-        ? 'Akses kamera ditolak. Sila benarkan kamera dalam tetapan pelayar.' 
-        : error.message;
-      setStatus(msg, true);
-      notify(msg, 'error');
+    const consentCheck = $('faceConsentCheck');
+    if (consentCheck && !consentCheck.checked) {
+      setStatus('Sahkan kebenaran sekolah dan penjaga untuk mengaktifkan kamera.');
+      return;
     }
+    await startCamera();
   }
 
   // Penambahbaikan 7: Gunakan lastDetectionResult, JANGAN panggil detectAllFaces lagi
@@ -316,6 +318,15 @@ export function initFaceAttendance({ students, selectedStudent, setPresent, setU
     targetStudent = null; 
     samples = []; 
     hits.clear();
+  });
+
+  $('faceConsentCheck').addEventListener('change', () => {
+    if (!$('faceConsentCheck').checked && dialog.open) {
+      closeCamera();
+      setStatus('Persetujuan dibatalkan. Kamera dihentikan.');
+      return;
+    }
+    if ($('faceConsentCheck').checked && dialog.open && !loopRunning) startCamera();
   });
 
   $('faceScanBtn').addEventListener('click', () => {
