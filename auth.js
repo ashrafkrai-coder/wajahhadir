@@ -160,7 +160,7 @@ async function showApp(sessionToken, email, verifySession = true) {
     if (!appStarted) {
       appStarted = true;
       // Penambahbaikan 6: Tangani kegagalan pemuatan app.js dengan lebih kemas
-      import('./app.js?v=2.4.0').catch((error) => {
+      import('./app.js?v=2.5.0').catch((error) => {
         console.error('[Auth] Aplikasi gagal dimuat:', error);
         appStarted = false;
         showAuth('Fail aplikasi tidak dapat dimuat. Sila muat semula halaman (refresh).');
@@ -241,5 +241,6 @@ async function initAuth() {
     showAuth();
     return;
   }
-  await showApp(sessionToken, '', true);
+  // Gunakan sesi tab sedia ada ketika luar talian supaya data cache dan antrean masih boleh digunakan.
+  await showApp(sessionToken, '', navigator.onLine);
 }

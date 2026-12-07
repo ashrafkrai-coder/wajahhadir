@@ -2,7 +2,7 @@
  * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.4.1'; // Dinaikkan versi untuk merangkumi fail vendor baharu
+const VERSION = 'v2.5.0'; // Dinaikkan untuk sokongan cache dan sync luar talian
 const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [

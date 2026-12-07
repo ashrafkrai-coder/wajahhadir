@@ -2,7 +2,7 @@ import { escapeHtml, normalizeSessions, uniqueNames } from './app-core.js';
 import { initFaceAttendance } from './face.js';
 
 const $ = (id) => document.getElementById(id);
-const STORAGE = { settings: 'hw.settings', students: 'hw.students' };
+const STORAGE = { settings: 'hw.settings', students: 'hw.students', data: 'hw.localData', outbox: 'hw.outbox' };
 const DEFAULTS = {
   scriptUrl: 'https://script.google.com/macros/s/AKfycbyVrq1wK7V2npFU1zhYK6J4oXzzGiN9ZWHi36DZwBQLee4tUXGb8kE9CZpqjZB3mSN74w/exec'
 };
@@ -63,14 +63,68 @@ function loadStudentCache() {
     }));
 }
 
+const localData = load(STORAGE.data, {});
 let students = loadStudentCache();
-let attendance = {};
-let sessions = normalizeSessions([]);
+let attendance = localData && typeof localData.attendance === 'object' ? localData.attendance : {};
+let sessions = normalizeSessions(localData && localData.sessions);
 let selectedSession = 0;
 let attendanceClass = '';
 let attendanceQuery = '';
 let studentClass = '';
 let toastTimer = 0;
+let pendingSyncTimer = 0;
+
+function persistLocalData() {
+  store(STORAGE.data, { attendance, sessions, savedAt: new Date().toISOString() });
+}
+
+function pendingOperations() {
+  const queue = load(STORAGE.outbox, []);
+  return Array.isArray(queue) ? queue : [];
+}
+
+function queueOperation(action, payload, key) {
+  const queue = pendingOperations();
+  const operation = { id: makeId(), action, key, payload, queuedAt: Date.now() };
+  const index = key ? queue.findIndex((item) => item.key === key) : -1;
+  if (index >= 0) queue[index] = operation;
+  else queue.push(operation);
+  if (!store(STORAGE.outbox, queue)) return false;
+  setSheetStatus(`${queue.length} perubahan disimpan pada peranti dan menunggu sync.`, '');
+  if (navigator.onLine) schedulePendingSync();
+  return true;
+}
+
+function schedulePendingSync() {
+  window.clearTimeout(pendingSyncTimer);
+  pendingSyncTimer = window.setTimeout(() => flushPendingOperations(), 700);
+}
+
+async function flushPendingOperations() {
+  if (isSyncing || isSaving || !navigator.onLine) return false;
+  isSyncing = true;
+  try {
+    while (navigator.onLine) {
+      const queue = pendingOperations();
+      if (!queue.length) break;
+      const operation = queue[0];
+      await sheetRequest(operation.action, { ...operation.payload, requestId: operation.id });
+      const latestQueue = pendingOperations();
+      const completedIndex = latestQueue.findIndex((item) => item.id === operation.id);
+      if (completedIndex >= 0) {
+        latestQueue.splice(completedIndex, 1);
+        store(STORAGE.outbox, latestQueue);
+      }
+    }
+    if (!pendingOperations().length) setSheetStatus('Semua perubahan setempat telah disegerakkan.', 'success');
+    return true;
+  } catch (error) {
+    setSheetStatus(`Belum dapat sync. Perubahan kekal tersimpan pada peranti: ${error.message}`, 'error');
+    return false;
+  } finally {
+    isSyncing = false;
+  }
+}
 
 function sessionName(index) {
   return `Sesi ${index + 1}`;
@@ -406,8 +460,16 @@ async function syncFromSheet(silent = false) {
   if (isSyncing) return; // Cegah pertindihan permintaan
   
   if (!navigator.onLine) {
-    setSheetStatus('Tiada sambungan internet. Data setempat masih boleh digunakan.', 'error');
+    const queued = pendingOperations().length;
+    setSheetStatus(queued
+      ? `${queued} perubahan disimpan pada peranti dan akan dihantar apabila internet tersedia.`
+      : 'Tiada internet. Data tersimpan pada peranti masih boleh digunakan.', 'error');
     return false;
+  }
+
+  if (pendingOperations().length) {
+    const flushed = await flushPendingOperations();
+    if (!flushed || pendingOperations().length) return false;
   }
   
   isSyncing = true;
@@ -420,7 +482,7 @@ async function syncFromSheet(silent = false) {
       sheetRequest('rekod').catch(() => ({ rekod: [] }))
     ]);
     
-    if (!Array.isArray(settingsData.sesi)) {
+    if (!Array.isArray(settingsData.sesi) || settingsData.sesi.length !== 12) {
       throw new Error('Apps Script belum menyokong tetapan sesi. Kemaskini Code.gs dan deploy versi baharu.');
     }
     
@@ -428,6 +490,7 @@ async function syncFromSheet(silent = false) {
     mergeRoster(normalizeRoster(rosterData));
     cacheStudents();
     mergeSheetAttendance(attendanceData.rekod);
+    persistLocalData();
     
     store(STORAGE.settings, settings);
     renderAll();
@@ -459,36 +522,16 @@ function addStudents() {
   names.forEach((nama) => students.push({ id: makeId(), nama, kelas: className }));
   $('namesInput').value = '';
   cacheStudents();
+  queueOperation('murid', { murid: students.map(({ id, nama, kelas }) => ({ id, nama, kelas })) }, 'murid');
   renderAll();
-  showToast(`${names.length} murid ditambah. Simpan senarai ke Sheets untuk menyegerakannya.`, 'success');
+  showToast(`${names.length} murid disimpan pada peranti dan akan disegerakkan.`, 'success');
 }
 
 async function saveStudentsToSheet() {
-  if (!students.length) {
-    showToast('Senarai murid masih kosong.', 'error');
-    return;
-  }
-  if (isSaving) return;
-  
-  const button = $('saveStudentsBtn');
-  isSaving = true;
-  button.disabled = true;
-  button.textContent = 'Menyimpan…';
-  
-  try {
-    const result = await sheetRequest('murid', {
-      murid: students.map(({ id, nama, kelas }) => ({ id, nama, kelas }))
-    });
-    setSheetStatus(`Senarai murid disimpan (${result.ditambah || 0} baharu).`, 'success');
-    showToast('Senarai murid berjaya disimpan ke Google Sheets.', 'success');
-  } catch (error) {
-    setSheetStatus(`Gagal menyimpan senarai: ${error.message}`, 'error');
-    showToast(`Gagal menyimpan: ${error.message}`, 'error');
-  } finally {
-    isSaving = false;
-    button.disabled = false;
-    button.textContent = 'Simpan senarai';
-  }
+  if (!students.length) return showToast('Senarai murid masih kosong.', 'error');
+  cacheStudents();
+  queueOperation('murid', { murid: students.map(({ id, nama, kelas }) => ({ id, nama, kelas })) }, 'murid');
+  showToast(navigator.onLine ? 'Senarai murid sedang disegerakkan.' : 'Senarai murid disimpan pada peranti dan akan disegerakkan apabila internet tersedia.', 'success');
 }
 
 async function loadStudentsFromSheet() {
@@ -511,24 +554,30 @@ async function loadStudentsFromSheet() {
 }
 
 async function saveDatesToSheet() {
-  if (isSaving) return;
-  const button = $('saveDatesBtn');
-  isSaving = true;
-  button.disabled = true;
-  button.textContent = 'Menyimpan…';
-  
-  try {
-    const result = await sheetRequest('tetapan', { sesi: sessions });
-    setSheetStatus('Tarikh perjumpaan berjaya disimpan.', 'success');
-    showToast(result.ok ? '12 tarikh perjumpaan disimpan ke Google Sheets.' : 'Tarikh tidak dapat disimpan.', 'success');
-  } catch (error) {
-    setSheetStatus(`Gagal menyimpan tarikh: ${error.message}`, 'error');
-    showToast(`Gagal menyimpan tarikh: ${error.message}`, 'error');
-  } finally {
-    isSaving = false;
-    button.disabled = false;
-    button.textContent = 'Simpan tarikh ke Sheets';
-  }
+  persistLocalData();
+  queueOperation('tetapan', { sesi: sessions }, 'tetapan');
+  showToast(navigator.onLine ? 'Tarikh perjumpaan sedang disegerakkan.' : 'Tarikh disimpan pada peranti dan akan disegerakkan apabila internet tersedia.', 'success');
+}
+
+function queueAttendanceSync(sessionIndex = selectedSession) {
+  const session = sessions[sessionIndex];
+  if (!session || !session.tarikh) return false;
+  const records = attendance[sessionName(sessionIndex)] || {};
+  const marked = students.filter((student) => records[student.id] && records[student.id].status);
+  if (!marked.length) return false;
+  return queueOperation('kehadiran', {
+    tarikh: session.tarikh,
+    sesi: sessionName(sessionIndex),
+    rekod: marked.map((student) => ({
+      id: student.id,
+      bil: students.indexOf(student) + 1,
+      nama: student.nama,
+      kelas: student.kelas,
+      status: records[student.id].status,
+      masa: records[student.id].masa || '',
+      kaedah: records[student.id].kaedah || 'manual'
+    }))
+  }, 'kehadiran:' + sessionName(sessionIndex));
 }
 
 function setStudentStatus(studentId, status) {
@@ -540,6 +589,8 @@ function setStudentStatus(studentId, status) {
     masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
     kaedah: 'manual'
   };
+  persistLocalData();
+  queueAttendanceSync();
   renderAttendance();
   renderDashboard();
 }
@@ -547,47 +598,20 @@ function setStudentStatus(studentId, status) {
 async function saveAttendanceToSheet() {
   const visible = filteredAttendanceStudents();
   const records = currentSessionRecords();
-  
   if (!visible.length || visible.some((student) => !records[student.id] || !records[student.id].status)) {
-    showToast('Tandakan status setiap murid dalam tapisan dahulu.', 'error');
-    return;
+    return showToast('Tandakan status setiap murid dalam tapisan dahulu.', 'error');
   }
-  if (!sessions[selectedSession].tarikh) {
-    showToast('Tetapkan tarikh sesi ini dahulu dalam Tetapan.', 'error');
-    return;
-  }
-  if (isSaving) return;
-  
-  const button = $('saveAttendanceBtn');
-  isSaving = true;
-  button.disabled = true;
-  button.textContent = 'Menyimpan…';
-  
-  try {
-    const result = await sheetRequest('kehadiran', {
-      tarikh: sessions[selectedSession].tarikh,
-      sesi: sessionName(selectedSession),
-      rekod: visible.map((student, index) => ({
-        id: student.id,
-        bil: index + 1,
-        nama: student.nama,
-        kelas: student.kelas,
-        status: records[student.id].status,
-        masa: records[student.id].masa || '',
-        kaedah: records[student.id].kaedah || 'manual'
-      }))
-    });
-    setSheetStatus(`Kehadiran disimpan (${result.ditulis || 0} rekod).`, 'success');
-    showToast(`${sessionName(selectedSession)} berjaya disimpan ke Google Sheets.`, 'success');
-    renderDashboard();
-  } catch (error) {
-    setSheetStatus(`Gagal menyimpan kehadiran: ${error.message}`, 'error');
-    showToast(`Gagal menyimpan: ${error.message}`, 'error');
-  } finally {
-    isSaving = false;
-    button.textContent = 'Simpan ke Google Sheets';
-    renderAttendance();
-  }
+  if (!sessions[selectedSession].tarikh) return showToast('Tetapkan tarikh sesi ini dahulu dalam Tetapan.', 'error');
+  queueOperation('kehadiran', {
+    tarikh: sessions[selectedSession].tarikh,
+    sesi: sessionName(selectedSession),
+    rekod: visible.map((student) => ({
+      id: student.id, bil: students.indexOf(student) + 1, nama: student.nama, kelas: student.kelas,
+      status: records[student.id].status, masa: records[student.id].masa || '', kaedah: records[student.id].kaedah || 'manual'
+    }))
+  }, 'kehadiran:' + sessionName(selectedSession));
+  showToast(navigator.onLine ? 'Kehadiran disimpan dan sedang disegerakkan.' : 'Kehadiran disimpan pada peranti dan akan disegerakkan apabila internet tersedia.', 'success');
+  renderDashboard();
 }
 
 async function saveStudentFace(studentId, wajah) {
@@ -620,6 +644,8 @@ initFaceAttendance({
       masa: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false }),
       kaedah: 'wajah'
     };
+    persistLocalData();
+    queueAttendanceSync();
     renderAttendance();
     renderDashboard();
     showToast(`Hadir melalui imbasan: ${name}`, 'success');
@@ -637,6 +663,8 @@ initFaceAttendance({
         markedCount++;
       }
     });
+    persistLocalData();
+    queueAttendanceSync();
     renderAttendance();
     renderDashboard();
     showToast(markedCount > 0 ? `${markedCount} murid ditandakan tidak hadir.` : 'Semua murid sudah mempunyai status.', 'success');
@@ -721,6 +749,9 @@ $('sessionDates').addEventListener('change', (event) => {
   if (!input) return;
   const index = Number(input.dataset.sessionDate);
   sessions = normalizeSessions(sessions.map((session, i) => i === index ? input.value : session.tarikh));
+  persistLocalData();
+  queueOperation('tetapan', { sesi: sessions }, 'tetapan');
+  queueAttendanceSync(index);
   renderSessionSelector();
   renderAttendance();
   renderDashboard();
@@ -758,7 +789,10 @@ window.addEventListener('online', () => {
 window.addEventListener('offline', () => {
   $('netBadge').classList.add('offline');
   $('netText').textContent = 'Luar talian';
-  setSheetStatus('Sambung ke internet untuk memuat dan menyimpan data Google Sheets.', 'error');
+  const queued = pendingOperations().length;
+  setSheetStatus(queued
+    ? `${queued} perubahan disimpan pada peranti dan menunggu internet untuk sync.`
+    : 'Luar talian. Perubahan setempat akan disegerakkan apabila internet tersedia.', 'error');
 });
 
 // Inisialisasi Aplikasi
