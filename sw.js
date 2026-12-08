@@ -2,7 +2,7 @@
  * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.6.1'; // Pelarasan ambang padanan wajah
+const VERSION = 'v2.6.2'; // Panduan visual pengambilan sampel
 const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [

@@ -55,6 +55,25 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
     ctx.fillText(text, x, y);
   }
 
+  function drawFaceOutline(box, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2, canvas.width / 400);
+    ctx.setLineDash([ctx.lineWidth * 3, ctx.lineWidth * 2]);
+    ctx.beginPath();
+    ctx.ellipse(
+      box.x + box.width / 2,
+      box.y + box.height / 2,
+      box.width * 0.55,
+      box.height * 0.58,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+    ctx.restore();
+  }
+
   async function ensureModels() {
     if (modelsReady) return;
     setStatus('Memuatkan model pengecaman wajah…');
@@ -169,9 +188,16 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
           
           const captureBtn = $('faceCaptureBtn');
           captureBtn.disabled = !isReady || samples.length >= MAX_SAMPLES;
+          if (detection) {
+            drawFaceOutline(detection.box, isReady ? '#34c759' : '#f0ad4e');
+          } else if (results.length > 1) {
+            results.forEach(({ detection: face }) => drawFaceOutline(face.box, '#f0ad4e'));
+          }
           
           if (results.length === 1) {
-            setStatus(`Wajah dikesan. Ambil ${MIN_SAMPLES}–${MAX_SAMPLES} sampel dengan pose berbeza (${samples.length}/${MAX_SAMPLES}).`);
+            setStatus(isReady
+              ? `Wajah sedia. Ambil ${MIN_SAMPLES}–${MAX_SAMPLES} sampel dengan pose berbeza (${samples.length}/${MAX_SAMPLES}).`
+              : 'Dekatkan wajah dan pastikan ia berada dalam bingkai.');
           } else if (results.length > 1) {
             setStatus('Pastikan seorang sahaja di hadapan kamera.', true);
           } else {
