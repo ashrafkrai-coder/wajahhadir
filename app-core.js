@@ -1,3 +1,5 @@
+export const TRUSTED_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyVrq1wK7V2npFU1zhYK6J4oXzzGiN9ZWHi36DZwBQLee4tUXGb8kE9CZpqjZB3mSN74w/exec';
+
 /**
  * Mengescaped aksara HTML untuk mencegah serangan Cross-Site Scripting (XSS).
  * @param {any} value - Nilai yang ingin diescaped.

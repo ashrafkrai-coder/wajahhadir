@@ -13,16 +13,18 @@ Buka `http://localhost:8000`. Aplikasi ini juga boleh dipasang sebagai PWA melal
 ## Sambung ke Google Sheets
 
 1. Buka Google Sheet anda, kemudian pilih **Extensions > Apps Script**.
-2. Gantikan kandungan editor dengan `Code.gs` dalam repositori ini dan simpan.
+2. Gantikan kandungan editor dengan `Code.gs` dalam repositori ini. Tambah fail HTML bernama `AdminAccountDialog` dan salin kandungan daripada `AdminAccountDialog.html`.
 3. Pilih fungsi `sediakan` dalam editor Apps Script dan tekan **Run** untuk menyediakan tab `Kehadiran`, `Senarai`, `Log`, `Tetapan`, `Akaun`, dan `SesiLogMasuk`.
-4. Pilih **Deploy > New deployment**, jenis **Web app**, tetapkan **Execute as: Me** dan akses **Anyone**. Endpoint mengesahkan sesi akaun sebelum membenarkan akses ke data.
-5. URL Web App sedia ada telah dipraisi pada skrin log masuk. Jika menggunakan deployment lain, buka **Tetapan sambungan Google Sheets** dan masukkan URL `/exec` baharu.
+4. Dalam **Project Settings > Script Properties**, tambah `ALLOWED_EMAILS` dengan senarai e-mel pengguna yang dibenarkan dan `ADMIN_EMAILS` dengan e-mel pentadbir Google Sheet, kedua-duanya dipisahkan koma. Tanpa `ALLOWED_EMAILS`, semua log masuk ditolak; tanpa `ADMIN_EMAILS`, tiada akaun boleh diwujudkan melalui menu.
+5. Muat semula Google Sheet menggunakan akaun dalam `ADMIN_EMAILS`. Guna menu **Kelab al-Quran > Tambah akaun dibenarkan** untuk mencipta akaun bagi alamat dalam `ALLOWED_EMAILS`. Pendaftaran daripada skrin log masuk telah ditutup.
+6. Pilih **Deploy > New deployment**, jenis **Web app**, tetapkan **Execute as: Me** dan akses **Anyone**. Akses ke data tetap memerlukan akaun berallowlist dan sesi yang sah.
+7. Frontend dipinkan kepada deployment Apps Script sedia ada. Jika deployment ID berubah, kemas kini `TRUSTED_SCRIPT_URL` dalam `app-core.js` dan deploy semula frontend; URL endpoint tidak lagi boleh diubah dalam aplikasi.
 
 Tab `Tetapan` akan diwujudkan secara automatik juga apabila aplikasi meminta data tetapan. Tab ini mengandungi 12 sesi dan tarikh dalam format tarikh Google Sheets dengan pemilih kalendar. Selepas mengubah `Code.gs`, deploy versi baharu pada deployment yang sama (**Manage deployments > Edit > New version > Deploy**).
 
 ## Akaun e-mel
 
-Pendaftaran dan log masuk menggunakan tab Google Sheets `Akaun` dan `SesiLogMasuk`. Kata laluan disimpan sebagai hash PBKDF2 bersalt; kata laluan asal tidak ditulis ke Sheet. Secara lalai, token sesi disimpan dalam sesi tab pelayar dan sah 24 jam. Jika **Kekal log masuk** dipilih, token disimpan pada peranti dan sah sehingga 30 hari; jangan gunakan pilihan ini pada peranti berkongsi dan log keluar selepas selesai. Sheet hanya menyimpan hash token. Pendaftaran terbuka; semua akaun berkongsi dan boleh mengubah data murid serta kehadiran dalam Sheet yang sama. Aliran ini tidak mengesahkan pemilikan alamat e-mel dan belum menyediakan tetapan semula kata laluan.
+Log masuk menggunakan tab Google Sheets `Akaun` dan `SesiLogMasuk`. Server hanya menerima e-mel dalam Script Property `ALLOWED_EMAILS`; senarai kosong atau e-mel yang dikeluarkan akan menolak log masuk dan membatalkan sesi sedia ada. Hanya pentadbir dalam `ADMIN_EMAILS` boleh mencipta akaun melalui menu Google Sheet. Kata laluan disimpan sebagai hash PBKDF2 bersalt; kata laluan asal tidak ditulis ke Sheet. Secara lalai, token sesi disimpan dalam sesi tab pelayar dan sah 24 jam. Jika **Kekal log masuk** dipilih, token disimpan pada peranti dan sah sehingga 30 hari; jangan gunakan pilihan ini pada peranti berkongsi dan log keluar selepas selesai. Sheet hanya menyimpan hash token. Semua akaun yang diluluskan berkongsi akses data aplikasi; gunakan allowlist hanya untuk kakitangan yang dipercayai. Aliran ini tidak mengesahkan pemilikan alamat e-mel dan belum menyediakan tetapan semula kata laluan.
 
 Selepas mengubah `Code.gs`, terbitkan versi baharu pada deployment Apps Script yang sama (**Manage deployments > Edit > New version > Deploy**). Jalankan semula `npm run build:vercel` sebelum deploy Vercel.
 

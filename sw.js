@@ -2,7 +2,7 @@
  * Aset aplikasi utama disimpan untuk sokongan luar talian.
  * Tukar VERSION apabila anda mengemas kini mana-mana fail.
  */
-const VERSION = 'v2.6.4'; // Sesi log masuk kekal pilihan pengguna
+const VERSION = 'v2.6.5'; // Hadkan akses akaun dan kunci endpoint Apps Script
 const CACHE = `kelab-al-quran-${VERSION}`;
 
 const PRECACHE = [

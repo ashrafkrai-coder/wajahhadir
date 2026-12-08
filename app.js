@@ -1,13 +1,8 @@
-import { escapeHtml, normalizeSessions, uniqueNames } from './app-core.js';
+import { escapeHtml, normalizeSessions, TRUSTED_SCRIPT_URL, uniqueNames } from './app-core.js';
 import { initFaceAttendance } from './face.js';
 
 const $ = (id) => document.getElementById(id);
 const STORAGE = { settings: 'hw.settings', students: 'hw.students', data: 'hw.localData', outbox: 'hw.outbox', syncMeta: 'hw.syncMeta' };
-const DEFAULTS = {
-  scriptUrl: 'https://script.google.com/macros/s/AKfycbyVrq1wK7V2npFU1zhYK6J4oXzzGiN9ZWHi36DZwBQLee4tUXGb8kE9CZpqjZB3mSN74w/exec'
-};
-const PREVIOUS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyE0KJ2Wkp3iDpT7kJ4cztabUUc125GntD90N7u2SuPWsQJBtyue3CUdhGdlXkhx34K1g/exec';
-
 // Penambahbaikan 1: Kunci keadaan untuk mengelakkan pertindihan permintaan rangkaian (Race Condition)
 let isSyncing = false;
 let isSaving = false;
@@ -33,14 +28,15 @@ function store(key, value) {
   }
 }
 
-let settings = { ...DEFAULTS, ...load(STORAGE.settings, {}) };
+let settings = load(STORAGE.settings, {});
 // Bersihkan token lama jika tersalah simpan di settings
 if (Object.hasOwn(settings, 'token')) {
   delete settings.token;
   store(STORAGE.settings, settings);
 }
-if (!settings.scriptUrl || settings.scriptUrl === PREVIOUS_SCRIPT_URL) {
-  settings.scriptUrl = DEFAULTS.scriptUrl;
+if (Object.hasOwn(settings, 'scriptUrl')) {
+  delete settings.scriptUrl;
+  store(STORAGE.settings, settings);
 }
 
 function makeId() {
@@ -194,11 +190,7 @@ function setSheetStatus(message, type = '') {
 }
 
 function getEndpoint() {
-  const value = String(settings.scriptUrl || '').trim();
-  if (!value) throw new Error('Masukkan URL Web App di Tetapan dahulu.');
-  const endpoint = new URL(value);
-  endpoint.pathname = endpoint.pathname.replace(/\/dev\/?$/, '/exec');
-  return endpoint;
+  return new URL(TRUSTED_SCRIPT_URL);
 }
 
 async function sheetRequest(action, payload) {
@@ -870,19 +862,6 @@ $('notificationBtn').addEventListener('click', () => showToast('Tiada pemberitah
 $('syncRetryBtn').addEventListener('click', () => syncFromSheet(false));
 $('attendanceSyncRetryBtn').addEventListener('click', () => syncFromSheet(false));
 
-$('saveConnectionBtn').addEventListener('click', () => {
-  try {
-    const url = $('scriptUrl').value.trim();
-    if (url) new URL(url); // Validasi URL
-    settings.scriptUrl = url;
-    store(STORAGE.settings, settings);
-    showToast('Tetapan sambungan disimpan.', 'success');
-    syncFromSheet(false);
-  } catch (error) {
-    showToast(`URL tidak sah: ${error.message}`, 'error');
-  }
-});
-
 window.addEventListener('online', () => {
   $('netBadge').classList.remove('offline');
   $('netText').textContent = 'Dalam talian';
@@ -902,7 +881,6 @@ window.addEventListener('offline', () => {
 });
 
 // Inisialisasi Aplikasi
-$('scriptUrl').value = settings.scriptUrl || '';
 if (students.length) {
   setSheetStatus(`Senarai setempat dimuat (${students.length} murid). Menyegerakkan Google Sheets…`);
 }

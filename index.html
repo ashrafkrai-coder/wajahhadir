@@ -25,7 +25,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="style.css" />
-  <script defer src="auth.js"></script>
+  <script type="module" src="auth.js"></script>
   <script defer src="pwa.js"></script>
   <title>Kehadiran Kelab Kelas Kemahiran al-Quran (KKQ)</title>
 </head>
@@ -80,7 +80,7 @@
       </form>
       
       <p id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></p>
-      <p class="auth-switch"><span id="authSwitchText">Belum ada akaun?</span> <button id="authSwitch" class="text-button" type="button">Daftar e-mel</button></p>
+      <p class="auth-switch">Akses akaun dikawal oleh pentadbir sekolah. Hubungi pentadbir untuk mendapatkan akaun.</p>
     </section>
   </main>
 
@@ -185,12 +185,7 @@
         </div>
         <div class="content-card">
           <div class="section-heading inner"><div><p class="eyebrow">PENYIMPANAN</p><h2>Google Sheets</h2></div><span id="sheetBadge" class="sheet-badge">Belum disahkan</span></div>
-          <p class="helper-text">Masukkan URL Web App Google Apps Script yang disambungkan kepada Google Sheets anda.</p>
-          <label class="field" for="scriptUrl">
-            <span>URL Web App</span>
-            <input id="scriptUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="url" />
-          </label>
-          <button id="saveConnectionBtn" class="button button-secondary" type="button">Simpan sambungan</button>
+          <p class="helper-text">Sambungan menggunakan deployment Apps Script rasmi yang dikunci dalam aplikasi. Hubungi pentadbir untuk mengemas kini deployment.</p>
         </div>
         <div class="content-card privacy-card">
           <h2>Data wajah dan privasi</h2>

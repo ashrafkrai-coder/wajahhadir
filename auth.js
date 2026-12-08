@@ -1,4 +1,5 @@
-const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyVrq1wK7V2npFU1zhYK6J4oXzzGiN9ZWHi36DZwBQLee4tUXGb8kE9CZpqjZB3mSN74w/exec';
+import { TRUSTED_SCRIPT_URL } from './app-core.js';
+
 const SESSION_KEY = 'hw.session';
 
 // Pembolehubah DOM
@@ -6,7 +7,6 @@ let authScreen, app, authForm, emailInput, passwordInput, authMessage, submitBut
 let rememberLoginInput;
 
 // State
-let mode = 'login';
 let appStarted = false;
 
 // Penambahbaikan 1: Pastikan DOM sedia sebelum mengakses elemen (mengelakkan ralat jika skrip dimuat secara tidak dijangka)
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
     submitButton.disabled = true;
     message('Sedang memproses...', '');
     try {
-      const result = await api(mode === 'signup' ? 'register' : 'login', {
+      const result = await api('login', {
         email: emailInput.value.trim().toLowerCase(),
         password: passwordInput.value,
         rememberMe: rememberLoginInput.checked
@@ -44,19 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function getEndpoint() {
-  try {
-    const settings = JSON.parse(localStorage.getItem('hw.settings') || '{}');
-    const url = String(settings.scriptUrl || DEFAULT_SCRIPT_URL).trim();
-    if (!url || !url.startsWith('https://')) {
-      throw new Error('URL Apps Script belum ditetapkan atau tidak sah.');
-    }
-    const endpoint = new URL(url);
-    // Paksa laluan ke /exec untuk mengelakkan ralat deployment dev/prod
-    endpoint.pathname = endpoint.pathname.replace(/\/dev\/?$/, '/exec');
-    return endpoint.toString();
-  } catch (error) {
-    throw new Error(`URL Apps Script tidak sah: ${error.message}`);
-  }
+  return TRUSTED_SCRIPT_URL;
 }
 
 // Penambahbaikan 2: Fungsi fetch dengan 'timeout' untuk mengelakkan UI beku jika Apps Script lambat bertindak balas
@@ -84,7 +72,7 @@ async function api(action, payload = {}, sessionToken = '') {
     throw new Error('Tiada sambungan internet. Sila sambungkan ke rangkaian dan cuba lagi.');
   }
 
-  const requestTimeout = action === 'login' || action === 'register' ? 60000 : 30000;
+  const requestTimeout = action === 'login' ? 60000 : 30000;
   const response = await fetchWithTimeout(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -122,29 +110,18 @@ function message(text, type = '') {
   }
 }
 
-function setMode(nextMode) {
-  mode = nextMode;
-  const signup = mode === 'signup';
-  
-  document.getElementById('authTitle').textContent = signup ? 'Daftar akaun' : 'Selamat datang';
-  document.getElementById('authIntro').textContent = signup
-    ? 'Daftar e-mel dan kata laluan untuk mengakses rekod kehadiran.'
-    : 'Log masuk untuk mengurus kehadiran.';
-  submitButton.textContent = signup ? 'Daftar e-mel' : 'Log masuk';
-  document.getElementById('authSwitchText').textContent = signup ? 'Sudah ada akaun?' : 'Belum ada akaun?';
-  document.getElementById('authSwitch').textContent = signup ? 'Log masuk' : 'Daftar e-mel';
-  
-  const passwordLabel = passwordInput.closest('label').querySelector('span');
-  passwordLabel.textContent = signup ? 'Kata laluan (minimum 10 aksara)' : 'Kata laluan';
-  
-  passwordInput.autocomplete = signup ? 'new-password' : 'current-password';
+function resetLoginForm() {
+  document.getElementById('authTitle').textContent = 'Selamat datang';
+  document.getElementById('authIntro').textContent = 'Log masuk untuk mengurus kehadiran.';
+  submitButton.textContent = 'Log masuk';
+  passwordInput.autocomplete = 'current-password';
   passwordInput.required = true;
   passwordInput.minLength = 10;
   emailInput.required = true;
   
   authForm.hidden = false;
-  authForm.reset(); // Penambahbaikan 5: Kosongkan borang dan validasi lama apabila tukar mod
-  message('');
+  authForm.reset();
+  rememberLoginInput.checked = false;
 }
 
 async function showApp(sessionToken, email, verifySession = true) {
@@ -169,7 +146,7 @@ async function showApp(sessionToken, email, verifySession = true) {
     if (!appStarted) {
       appStarted = true;
       // Penambahbaikan 6: Tangani kegagalan pemuatan app.js dengan lebih kemas
-      import('./app.js?v=2.5.5').catch((error) => {
+      import('./app.js?v=2.6.5').catch((error) => {
         console.error('[Auth] Aplikasi gagal dimuat:', error);
         appStarted = false;
         showAuth('Fail aplikasi tidak dapat dimuat. Sila muat semula halaman (refresh).');
@@ -180,7 +157,7 @@ async function showApp(sessionToken, email, verifySession = true) {
     showAuth(error.message);
   } finally {
     submitButton.disabled = false;
-    setMode('login'); // Reset butang ke keadaan asal
+    resetLoginForm();
   }
 }
 
@@ -196,7 +173,7 @@ function clearStoredSession() {
 function showAuth(text = '') {
   if (app) app.hidden = true;
   if (authScreen) authScreen.hidden = false;
-  setMode('login');
+  resetLoginForm();
   if (passwordInput) passwordInput.value = '';
   message(text, text ? 'error' : '');
 }
@@ -242,11 +219,6 @@ window.appAuth = {
     showAuth('Sesi log masuk telah tamat. Sila log masuk semula.');
   }
 };
-
-const authSwitchBtn = document.getElementById('authSwitch');
-if (authSwitchBtn) {
-  authSwitchBtn.addEventListener('click', () => setMode(mode === 'signup' ? 'login' : 'signup'));
-}
 
 const logoutBtn = document.getElementById('logoutBtn');
 if (logoutBtn) {

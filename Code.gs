@@ -23,6 +23,8 @@ const PREFIX_JADUAL = 'Jadual';
 const ITERASI_KATA_LALUAN = 10000;
 const TEMPOH_SESI_MS = 24 * 60 * 60 * 1000;
 const TEMPOH_SESI_INGAT_MS = 30 * TEMPOH_SESI_MS;
+const PROPERTY_ALLOWED_EMAILS = 'ALLOWED_EMAILS';
+const PROPERTY_ADMIN_EMAILS = 'ADMIN_EMAILS';
 
 const HEADERS = ['Tarikh', 'Sesi', 'Kelas', 'Bil', 'Nama', 'Status', 'Masa', 'Kaedah', 'Dikemas kini', 'ID Murid'];
 const LOG_HEADERS = ['Masa', 'Jenis', 'Tarikh', 'Sesi', 'Kelas', 'Nama', 'Sebelum', 'Selepas', 'Kaedah', 'Catatan'];
@@ -51,6 +53,60 @@ function getSesiLogMasukSheet_() {
 
 function emailSah_(email) {
   return /^[A-Z0-9][A-Z0-9._%+-]*@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(String(email || '')) && String(email).length <= 254;
+}
+
+function emailDalamProperty_(property, email) {
+  const allowed = PropertiesService.getScriptProperties().getProperty(property) || '';
+  return allowed.split(/[,\s;]+/)
+    .map(function (value) { return value.trim().toLowerCase(); })
+    .filter(emailSah_)
+    .indexOf(String(email || '').trim().toLowerCase()) >= 0;
+}
+
+function emailDibenarkan_(email) {
+  return emailDalamProperty_(PROPERTY_ALLOWED_EMAILS, email);
+}
+
+function adminDibenarkan_(email) {
+  return emailDalamProperty_(PROPERTY_ADMIN_EMAILS, email);
+}
+
+function showAdminAccountDialog() {
+  if (!adminDibenarkan_(Session.getActiveUser().getEmail())) {
+    throw new Error('Hanya pentadbir yang disenaraikan dalam Script Property ADMIN_EMAILS boleh mencipta akaun.');
+  }
+  const html = HtmlService.createHtmlOutputFromFile('AdminAccountDialog')
+    .setWidth(380)
+    .setHeight(330);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Tambah akaun KKQ');
+}
+
+function createApprovedAccount(emailValue, passwordValue) {
+  const operatorEmail = Session.getActiveUser().getEmail();
+  if (!adminDibenarkan_(operatorEmail)) {
+    throw new Error('Hanya pentadbir yang disenaraikan dalam Script Property ADMIN_EMAILS boleh mencipta akaun.');
+  }
+
+  const email = String(emailValue || '').trim().toLowerCase();
+  const password = String(passwordValue || '');
+  if (!emailSah_(email) || !emailDibenarkan_(email)) {
+    throw new Error('E-mel mesti tersenarai dalam Script Property ALLOWED_EMAILS.');
+  }
+  if (password.length < 10 || password.length > 128) {
+    throw new Error('Kata laluan mesti antara 10 hingga 128 aksara.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (cariAkaun_(email)) throw new Error('Akaun ini sudah wujud.');
+    const salt = Utilities.getUuid() + Utilities.getUuid();
+    const hash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
+    getAkaunSheet_().appendRow([email, salt, hash, ITERASI_KATA_LALUAN, new Date().toISOString()]);
+    return 'Akaun dibenarkan berjaya diwujudkan.';
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function hashKataLaluan_(password, salt, iterations) {
@@ -111,22 +167,6 @@ function ciptaSesi_(email, rememberMe) {
   return { ok: true, email: email, sessionToken: token, expires: expires };
 }
 
-function daftarAkaun_(emailValue, passwordValue, rememberMe) {
-  const email = String(emailValue || '').trim().toLowerCase();
-  const password = String(passwordValue || '');
-  if (!emailSah_(email)) throw new Error('Masukkan alamat e-mel yang sah.');
-  if (password.length < 10 || password.length > 128) throw new Error('Kata laluan mesti antara 10 hingga 128 aksara.');
-  if (cariAkaun_(email)) throw new Error('E-mel ini sudah berdaftar.');
-  const cache = CacheService.getScriptCache();
-  const registrations = Number(cache.get('register:hour') || 0);
-  if (registrations >= 20) throw new Error('Pendaftaran sementara penuh. Cuba lagi kemudian.');
-  const salt = Utilities.getUuid() + Utilities.getUuid();
-  const hash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
-  getAkaunSheet_().appendRow([email, salt, hash, ITERASI_KATA_LALUAN, new Date().toISOString()]);
-  cache.put('register:hour', String(registrations + 1), 3600);
-  return ciptaSesi_(email, rememberMe);
-}
-
 function hadCubaanLogin_(email) {
   const cache = CacheService.getScriptCache();
   const key = 'login:' + hashSesi_(email);
@@ -139,6 +179,7 @@ function logMasuk_(emailValue, passwordValue, rememberMe) {
   const email = String(emailValue || '').trim().toLowerCase();
   const password = String(passwordValue || '');
   if (!emailSah_(email) || password.length > 128) throw new Error('E-mel atau kata laluan tidak betul.');
+  if (!emailDibenarkan_(email)) throw new Error('E-mel atau kata laluan tidak betul.');
   const attempts = hadCubaanLogin_(email);
   const account = cariAkaun_(email);
   const salt = account ? String(account.data[1]) : 'akaun-tidak-wujud';
@@ -168,11 +209,16 @@ function semakSesi_(tokenValue) {
   if (!match) throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
   const row = match.getRow();
   const values = sh.getRange(row, 2, 1, 2).getValues()[0];
+  const email = String(values[0] || '').trim().toLowerCase();
   if (Date.parse(values[1]) <= Date.now()) {
     sh.deleteRow(row);
     throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
   }
-  return String(values[0]);
+  if (!emailDibenarkan_(email)) {
+    sh.deleteRow(row);
+    throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
+  }
+  return email;
 }
 
 function tamatkanSesi_(tokenValue) {
@@ -345,6 +391,7 @@ function onOpen() {
       .createMenu('Kelab al-Quran')
       .addItem('Sediakan tab', 'sediakan')
       .addItem('Bina semula Jadual', 'binaSemuaJadual')
+      .addItem('Tambah akaun dibenarkan', 'showAdminAccountDialog')
       .addToUi();
   } catch (e) {}
 }
@@ -473,12 +520,14 @@ function doPost(e) {
     if (!contents || contents.length > 100000) throw new Error('Permintaan tidak sah.');
     const d = JSON.parse(contents);
 
-    if (d.action === 'register' || d.action === 'login') {
+    if (d.action === 'register') {
+      throw new Error('Pendaftaran awam ditutup. Hubungi pentadbir sekolah untuk mendapatkan akaun.');
+    }
+
+    if (d.action === 'login') {
       lock.waitLock(20000);
       locked = true;
-      return d.action === 'register'
-        ? jsonOut_(daftarAkaun_(d.email, d.password, d.rememberMe === true))
-        : jsonOut_(logMasuk_(d.email, d.password, d.rememberMe === true));
+      return jsonOut_(logMasuk_(d.email, d.password, d.rememberMe === true));
     }
 
     const email = semakSesi_(d.sessionToken);
