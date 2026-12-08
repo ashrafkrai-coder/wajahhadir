@@ -5,6 +5,7 @@ const MIN_SAMPLES = 3;
 const MAX_SAMPLES = 8;
 const DISTANCE_LIMIT = 0.5;
 const MATCH_MARGIN = 0.03;
+const STABLE_MATCH_FRAMES = 2;
 const DETECTION_INTERVAL = 250; // Penambahbaikan 1: Throttle pengesanan untuk menjimatkan bateri/CPU
 
 export function initFaceAttendance({ students, selectedStudent, isPresent, confirmPresent, saveFace, deleteFace, notify }) {
@@ -43,6 +44,15 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
   function setStatus(message, error = false) {
     status.textContent = message;
     status.classList.toggle('error', error);
+  }
+
+  function drawFaceLabel(text, x, y) {
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(text, x, y);
   }
 
   async function ensureModels() {
@@ -170,6 +180,7 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
         } else {
           const seen = new Set();
           const matchedThisFrame = new Set();
+          const pendingMatches = new Map();
           const recognized = [];
           
           for (const result of results) {
@@ -192,30 +203,32 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
             const alreadyStaged = identified.has(id);
             const wasDismissed = dismissed.has(id);
             if (alreadyStaged || wasDismissed || alreadyPresent) {
-              ctx.fillStyle = '#38c878';
               ctx.font = `600 ${Math.max(14, canvas.width / 40)}px system-ui`;
               const note = alreadyPresent ? 'telah hadir' : wasDismissed ? 'diabaikan' : 'untuk semakan';
-              ctx.fillText(`${match.student.nama} · ${note}`, box.x, Math.max(18, box.y - 8));
+              drawFaceLabel(`${match.student.nama} · ${note}`, box.x, Math.max(18, box.y - 8));
               continue;
             }
             seen.add(id);
+            let hitCount = hits.get(id) || 0;
             if (!matchedThisFrame.has(id)) {
               matchedThisFrame.add(id);
-              hits.set(id, (hits.get(id) || 0) + 1);
+              hitCount += 1;
+              hits.set(id, hitCount);
             }
             
-            let label = `${match.student.nama} (${hits.get(id)}/3)`;
-            if (hits.get(id) >= 3) {
+            let label = `${match.student.nama} (${hitCount}/${STABLE_MATCH_FRAMES})`;
+            if (hitCount >= STABLE_MATCH_FRAMES) {
               identified.set(id, { student: match.student });
               renderIdentified();
               recognized.push(match.student.nama);
               label = `${match.student.nama} · semak`;
               hits.delete(id); // Reset selepas berjaya
+            } else {
+              pendingMatches.set(id, `${match.student.nama} (${hitCount}/${STABLE_MATCH_FRAMES})`);
             }
             
-            ctx.fillStyle = '#38c878';
             ctx.font = `600 ${Math.max(14, canvas.width / 40)}px system-ui`;
-            ctx.fillText(label, box.x, Math.max(18, box.y - 8));
+            drawFaceLabel(label, box.x, Math.max(18, box.y - 8));
           }
           
           // Kurangkan 'hits' untuk wajah yang hilang dari bingkai
@@ -227,8 +240,10 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
           
           if (recognized.length > 0) {
             setStatus(`Padanan untuk disemak: ${[...new Set(recognized)].join(', ')}`);
+          } else if (pendingMatches.size > 0) {
+            setStatus(`Mengesahkan padanan: ${[...pendingMatches.values()].join(', ')}`);
           } else if (results.length > 0) {
-            setStatus(`${results.length} wajah dikesan. Menunggu pengesahan stabil…`);
+            setStatus(`${results.length} wajah dikesan. Mencari padanan murid…`);
           } else {
             setStatus('Mencari wajah…');
           }
