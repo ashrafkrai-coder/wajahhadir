@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { csvCell, escapeHtml, isValidBackup, normalizeSessions, uniqueNames } from './app-core.js';
+import { csvCell, escapeHtml, faceScanStatus, isValidBackup, normalizeSessions, uniqueNames } from './app-core.js';
 
 test('escapeHtml protects rendered student names', () => {
   assert.equal(escapeHtml('<Ali & "Siti">'), '&lt;Ali &amp; &quot;Siti&quot;&gt;');
@@ -13,6 +13,24 @@ test('csvCell protects formulas and quotes', () => {
 
 test('uniqueNames strips list numbers and removes duplicates', () => {
   assert.deepEqual(uniqueNames('1. Ali\nAli\n2) Siti\nSiti', ['Ali']), ['Siti']);
+});
+
+test('face scan keeps matched names visible after the first recognition frame', () => {
+  assert.equal(
+    faceScanStatus({ review: ['Ali', 'Ali'], detectedCount: 1 }),
+    'Padanan untuk disemak: Ali'
+  );
+});
+
+test('face scan does not report a confident match as missing', () => {
+  assert.equal(
+    faceScanStatus({ alreadyPresent: ['Siti'], detectedCount: 1 }),
+    'Padanan dikenal pasti, sudah ditandakan hadir: Siti'
+  );
+  assert.equal(
+    faceScanStatus({ detectedCount: 1 }),
+    '1 wajah dikesan tetapi tiada padanan yakin. Pastikan templat didaftarkan dan wajah jelas dengan pencahayaan cukup.'
+  );
 });
 
 test('backup validator accepts supported backup shape', () => {

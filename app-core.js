@@ -62,6 +62,18 @@ export function uniqueNames(text, existing = []) {
   return result;
 }
 
+export function faceScanStatus({ review = [], pending = [], alreadyPresent = [], ignored = [], detectedCount = 0 } = {}) {
+  const names = (values) => [...new Set(values.filter(Boolean))].join(', ');
+  if (review.length) return `Padanan untuk disemak: ${names(review)}`;
+  if (pending.length) return `Mengesahkan padanan: ${names(pending)}`;
+  if (alreadyPresent.length) return `Padanan dikenal pasti, sudah ditandakan hadir: ${names(alreadyPresent)}`;
+  if (ignored.length) return `Padanan dikenal pasti tetapi diabaikan: ${names(ignored)}`;
+  if (detectedCount > 0) {
+    return `${detectedCount} wajah dikesan tetapi tiada padanan yakin. Pastikan templat didaftarkan dan wajah jelas dengan pencahayaan cukup.`;
+  }
+  return 'Mencari wajah…';
+}
+
 /**
  * Mengesahkan struktur data sandaran (backup) sebelum pemulihan.
  * @param {any} data - Objek data yang ingin disahkan.

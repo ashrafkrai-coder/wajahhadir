@@ -1,4 +1,5 @@
 import * as faceapi from './vendor/face-api.esm.js';
+import { faceScanStatus } from './app-core.js';
 
 const MODEL_URL = './vendor/models';
 const MIN_SAMPLES = 3;
@@ -208,6 +209,8 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
           const matchedThisFrame = new Set();
           const pendingMatches = new Map();
           const recognized = [];
+          const alreadyPresentNames = [];
+          const dismissedNames = [];
           
           for (const result of results) {
             const match = getMatches(result.descriptor);
@@ -229,6 +232,9 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
             const alreadyStaged = identified.has(id);
             const wasDismissed = dismissed.has(id);
             if (alreadyStaged || wasDismissed || alreadyPresent) {
+              if (alreadyStaged) recognized.push(match.student.nama);
+              else if (alreadyPresent) alreadyPresentNames.push(match.student.nama);
+              else dismissedNames.push(match.student.nama);
               ctx.font = `600 ${Math.max(14, canvas.width / 40)}px system-ui`;
               const note = alreadyPresent ? 'telah hadir' : wasDismissed ? 'diabaikan' : 'untuk semakan';
               drawFaceLabel(`${match.student.nama} · ${note}`, box.x, Math.max(18, box.y - 8));
@@ -264,15 +270,13 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
             }
           }
           
-          if (recognized.length > 0) {
-            setStatus(`Padanan untuk disemak: ${[...new Set(recognized)].join(', ')}`);
-          } else if (pendingMatches.size > 0) {
-            setStatus(`Mengesahkan padanan: ${[...pendingMatches.values()].join(', ')}`);
-          } else if (results.length > 0) {
-            setStatus(`${results.length} wajah dikesan tetapi tiada padanan yakin. Pastikan templat didaftarkan dan wajah jelas dengan pencahayaan cukup.`);
-          } else {
-            setStatus('Mencari wajah…');
-          }
+          setStatus(faceScanStatus({
+            review: recognized,
+            pending: [...pendingMatches.values()],
+            alreadyPresent: alreadyPresentNames,
+            ignored: dismissedNames,
+            detectedCount: results.length
+          }));
         }
       } catch (error) {
         console.error('[Wajah] Pengesanan gagal:', error);

@@ -31,7 +31,7 @@ Selepas mengubah `Code.gs`, terbitkan versi baharu pada deployment Apps Script y
 1. Buka **Murid**, tambah nama dan kelas, atau muat senarai daripada tab `Senarai`, kemudian simpan senarai.
 2. Tekan **Daftar wajah** pada murid dan ambil sekurang-kurangnya 3 sampel. Kamera memproses video pada peranti; tiada gambar disimpan.
 3. Buka **Tetapan**, masukkan tarikh untuk 12 sesi dan simpan ke Sheets.
-4. Buka **Kehadiran**, pilih sesi dan tekan **Imbas wajah**. Murid melihat kamera seorang demi seorang; padanan stabil menandakan mereka hadir.
+4. Buka **Kehadiran**, pilih sesi dan tekan **Imbas wajah**. Nama padanan stabil disenaraikan untuk semakan guru; sahkan nama yang betul untuk merekodkan kehadiran.
 5. Semak status dan tekan **Simpan ke Google Sheets**. Kehadiran manual masih boleh digunakan; status semua murid dalam tapisan mesti lengkap.
 6. Buka **Dashboard** untuk melihat ringkasan. Tekan butang segar semula untuk memuat rekod terkini.
 
