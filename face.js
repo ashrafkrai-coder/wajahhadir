@@ -3,7 +3,7 @@ import * as faceapi from './vendor/face-api.esm.js';
 const MODEL_URL = './vendor/models';
 const MIN_SAMPLES = 3;
 const MAX_SAMPLES = 8;
-const DISTANCE_LIMIT = 0.5;
+const DISTANCE_LIMIT = 0.6;
 const MATCH_MARGIN = 0.03;
 const STABLE_MATCH_FRAMES = 2;
 const DETECTION_INTERVAL = 250; // Penambahbaikan 1: Throttle pengesanan untuk menjimatkan bateri/CPU
@@ -243,7 +243,7 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
           } else if (pendingMatches.size > 0) {
             setStatus(`Mengesahkan padanan: ${[...pendingMatches.values()].join(', ')}`);
           } else if (results.length > 0) {
-            setStatus(`${results.length} wajah dikesan. Mencari padanan murid…`);
+            setStatus(`${results.length} wajah dikesan tetapi tiada padanan yakin. Pastikan templat didaftarkan dan wajah jelas dengan pencahayaan cukup.`);
           } else {
             setStatus('Mencari wajah…');
           }
