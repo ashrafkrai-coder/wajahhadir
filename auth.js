@@ -3,6 +3,7 @@ const SESSION_KEY = 'hw.session';
 
 // Pembolehubah DOM
 let authScreen, app, authForm, emailInput, passwordInput, authMessage, submitButton;
+let rememberLoginInput;
 
 // State
 let mode = 'login';
@@ -15,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
   authForm = document.getElementById('authForm');
   emailInput = document.getElementById('authEmailInput');
   passwordInput = document.getElementById('authPasswordInput');
+  rememberLoginInput = document.getElementById('rememberLogin');
   authMessage = document.getElementById('authMessage');
   submitButton = document.getElementById('authSubmit');
 
@@ -26,7 +28,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const result = await api(mode === 'signup' ? 'register' : 'login', {
         email: emailInput.value.trim().toLowerCase(),
-        password: passwordInput.value
+        password: passwordInput.value,
+        rememberMe: rememberLoginInput.checked
       });
       await showApp(result.sessionToken, result.email, false);
     } catch (error) {
@@ -150,7 +153,13 @@ async function showApp(sessionToken, email, verifySession = true) {
     submitButton.textContent = 'Memuatkan...';
     
     const result = verifySession ? await api('auth-check', {}, sessionToken) : { email };
-    sessionStorage.setItem(SESSION_KEY, sessionToken);
+    if (rememberLoginInput.checked) {
+      localStorage.setItem(SESSION_KEY, sessionToken);
+      sessionStorage.removeItem(SESSION_KEY);
+    } else {
+      sessionStorage.setItem(SESSION_KEY, sessionToken);
+      localStorage.removeItem(SESSION_KEY);
+    }
     
     authScreen.hidden = true;
     app.hidden = false;
@@ -167,12 +176,21 @@ async function showApp(sessionToken, email, verifySession = true) {
       });
     }
   } catch (error) {
-    sessionStorage.removeItem(SESSION_KEY);
+    clearStoredSession();
     showAuth(error.message);
   } finally {
     submitButton.disabled = false;
     setMode('login'); // Reset butang ke keadaan asal
   }
+}
+
+function getStoredSession() {
+  return localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) || '';
+}
+
+function clearStoredSession() {
+  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
 }
 
 function showAuth(text = '') {
@@ -203,24 +221,24 @@ function friendlyError(error) {
 // Eksport API untuk digunakan oleh app.js
 window.appAuth = {
   async getSessionToken() {
-    const sessionToken = sessionStorage.getItem(SESSION_KEY);
+    const sessionToken = getStoredSession();
     if (!sessionToken) throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
     return sessionToken;
   },
   async signOut() {
-    const sessionToken = sessionStorage.getItem(SESSION_KEY) || '';
+    const sessionToken = getStoredSession();
     try { 
       if (sessionToken) await api('logout', {}, sessionToken); 
     } catch (e) {
       console.warn('[Auth] Ralat semasa log keluar di pelayan:', e);
     } finally {
-      sessionStorage.removeItem(SESSION_KEY);
+      clearStoredSession();
       // Penambahbaikan 7: Muat semula halaman untuk memastikan keadaan 'app.js' dikosongkan sepenuhnya
       window.location.reload(); 
     }
   },
   expire() {
-    sessionStorage.removeItem(SESSION_KEY);
+    clearStoredSession();
     showAuth('Sesi log masuk telah tamat. Sila log masuk semula.');
   }
 };
@@ -236,11 +254,13 @@ if (logoutBtn) {
 }
 
 async function initAuth() {
-  const sessionToken = sessionStorage.getItem(SESSION_KEY);
+  const persistentToken = localStorage.getItem(SESSION_KEY);
+  const sessionToken = persistentToken || sessionStorage.getItem(SESSION_KEY);
   if (!sessionToken) {
     showAuth();
     return;
   }
+  rememberLoginInput.checked = Boolean(persistentToken);
   // Gunakan sesi tab sedia ada ketika luar talian supaya data cache dan antrean masih boleh digunakan.
   await showApp(sessionToken, '', navigator.onLine);
 }

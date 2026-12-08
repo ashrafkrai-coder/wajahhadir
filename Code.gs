@@ -22,6 +22,7 @@ const SHEET_SESI_LOG_MASUK = 'SesiLogMasuk';
 const PREFIX_JADUAL = 'Jadual';
 const ITERASI_KATA_LALUAN = 10000;
 const TEMPOH_SESI_MS = 24 * 60 * 60 * 1000;
+const TEMPOH_SESI_INGAT_MS = 30 * TEMPOH_SESI_MS;
 
 const HEADERS = ['Tarikh', 'Sesi', 'Kelas', 'Bil', 'Nama', 'Status', 'Masa', 'Kaedah', 'Dikemas kini', 'ID Murid'];
 const LOG_HEADERS = ['Masa', 'Jenis', 'Tarikh', 'Sesi', 'Kelas', 'Nama', 'Sebelum', 'Selepas', 'Kaedah', 'Catatan'];
@@ -102,14 +103,15 @@ function bersihkanSesiLuput_() {
   }
 }
 
-function ciptaSesi_(email) {
+function ciptaSesi_(email, rememberMe) {
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  const expires = new Date(Date.now() + TEMPOH_SESI_MS).toISOString();
+  const duration = rememberMe === true ? TEMPOH_SESI_INGAT_MS : TEMPOH_SESI_MS;
+  const expires = new Date(Date.now() + duration).toISOString();
   getSesiLogMasukSheet_().appendRow([hashSesi_(token), email, expires]);
   return { ok: true, email: email, sessionToken: token, expires: expires };
 }
 
-function daftarAkaun_(emailValue, passwordValue) {
+function daftarAkaun_(emailValue, passwordValue, rememberMe) {
   const email = String(emailValue || '').trim().toLowerCase();
   const password = String(passwordValue || '');
   if (!emailSah_(email)) throw new Error('Masukkan alamat e-mel yang sah.');
@@ -122,7 +124,7 @@ function daftarAkaun_(emailValue, passwordValue) {
   const hash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
   getAkaunSheet_().appendRow([email, salt, hash, ITERASI_KATA_LALUAN, new Date().toISOString()]);
   cache.put('register:hour', String(registrations + 1), 3600);
-  return ciptaSesi_(email);
+  return ciptaSesi_(email, rememberMe);
 }
 
 function hadCubaanLogin_(email) {
@@ -133,7 +135,7 @@ function hadCubaanLogin_(email) {
   return { cache: cache, key: key, attempts: attempts };
 }
 
-function logMasuk_(emailValue, passwordValue) {
+function logMasuk_(emailValue, passwordValue, rememberMe) {
   const email = String(emailValue || '').trim().toLowerCase();
   const password = String(passwordValue || '');
   if (!emailSah_(email) || password.length > 128) throw new Error('E-mel atau kata laluan tidak betul.');
@@ -152,7 +154,7 @@ function logMasuk_(emailValue, passwordValue) {
     const upgradedHash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
     getAkaunSheet_().getRange(account.row, 3, 1, 2).setValues([[upgradedHash, ITERASI_KATA_LALUAN]]);
   }
-  return ciptaSesi_(email);
+  return ciptaSesi_(email, rememberMe);
 }
 
 function semakSesi_(tokenValue) {
@@ -475,8 +477,8 @@ function doPost(e) {
       lock.waitLock(20000);
       locked = true;
       return d.action === 'register'
-        ? jsonOut_(daftarAkaun_(d.email, d.password))
-        : jsonOut_(logMasuk_(d.email, d.password));
+        ? jsonOut_(daftarAkaun_(d.email, d.password, d.rememberMe === true))
+        : jsonOut_(logMasuk_(d.email, d.password, d.rememberMe === true));
     }
 
     const email = semakSesi_(d.sessionToken);

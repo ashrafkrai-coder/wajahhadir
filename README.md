@@ -22,7 +22,7 @@ Tab `Tetapan` akan diwujudkan secara automatik juga apabila aplikasi meminta dat
 
 ## Akaun e-mel
 
-Pendaftaran dan log masuk menggunakan tab Google Sheets `Akaun` dan `SesiLogMasuk`. Kata laluan disimpan sebagai hash PBKDF2 bersalt; kata laluan asal tidak ditulis ke Sheet. Token sesi mentah hanya disimpan dalam sesi tab pelayar, manakala Sheet menyimpan hash token dengan tempoh sah 24 jam. Pendaftaran terbuka; semua akaun berkongsi dan boleh mengubah data murid serta kehadiran dalam Sheet yang sama. Aliran ini tidak mengesahkan pemilikan alamat e-mel dan belum menyediakan tetapan semula kata laluan.
+Pendaftaran dan log masuk menggunakan tab Google Sheets `Akaun` dan `SesiLogMasuk`. Kata laluan disimpan sebagai hash PBKDF2 bersalt; kata laluan asal tidak ditulis ke Sheet. Secara lalai, token sesi disimpan dalam sesi tab pelayar dan sah 24 jam. Jika **Kekal log masuk** dipilih, token disimpan pada peranti dan sah sehingga 30 hari; jangan gunakan pilihan ini pada peranti berkongsi dan log keluar selepas selesai. Sheet hanya menyimpan hash token. Pendaftaran terbuka; semua akaun berkongsi dan boleh mengubah data murid serta kehadiran dalam Sheet yang sama. Aliran ini tidak mengesahkan pemilikan alamat e-mel dan belum menyediakan tetapan semula kata laluan.
 
 Selepas mengubah `Code.gs`, terbitkan versi baharu pada deployment Apps Script yang sama (**Manage deployments > Edit > New version > Deploy**). Jalankan semula `npm run build:vercel` sebelum deploy Vercel.
 
