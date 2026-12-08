@@ -750,7 +750,7 @@ initFaceAttendance({
 
 // Penambahbaikan 5: Pengurusan Tab yang mematuhi aksesibiliti (inert)
 function switchTab(name) {
-  document.querySelectorAll('.tab-btn').forEach((button) => {
+  document.querySelectorAll('.tabbar-tabs .tab-btn').forEach((button) => {
     const selected = button.dataset.tab === name;
     button.classList.toggle('active', selected);
     button.setAttribute('aria-selected', String(selected));
@@ -774,12 +774,12 @@ function switchTab(name) {
 }
 
 // Event Listeners
-document.querySelectorAll('.tab-btn').forEach((button) => {
+document.querySelectorAll('.tabbar-tabs .tab-btn').forEach((button) => {
   button.addEventListener('click', () => switchTab(button.dataset.tab));
   button.addEventListener('keydown', (event) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
-    const tabs = [...document.querySelectorAll('.tab-btn')];
+    const tabs = [...document.querySelectorAll('.tabbar-tabs .tab-btn')];
     const currentIndex = tabs.indexOf(button);
     const nextIndex = (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
     tabs[nextIndex].focus();

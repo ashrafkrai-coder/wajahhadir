@@ -968,7 +968,7 @@ html, body, .main, .tab-panel { touch-action: pan-y; }
   left: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   width: auto;
   height: calc(68px + var(--safe-bottom));
   margin: 0;
@@ -981,13 +981,50 @@ html, body, .main, .tab-panel { touch-action: pan-y; }
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
 }
+.tabbar-tabs { display: grid; grid-column: 1 / -1; grid-row: 1; grid-template-columns: inherit; min-width: 0; }
 .tab-btn { min-height: 58px; gap: 1px; border-radius: 12px; color: var(--muted); }
+.tab-btn[data-tab="dashboard"] { grid-column: 1; }
+.tab-btn[data-tab="attendance"] { grid-column: 2; }
+.tab-btn[data-tab="students"] { grid-column: 4; }
+.tab-btn[data-tab="settings"] { grid-column: 5; }
 .tab-icon-wrap { display: grid; width: 56px; height: 32px; place-items: center; border-radius: 999px; color: inherit; }
 .tab-icon-wrap svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab-btn small { font-size: 11px; font-weight: 550; line-height: 1.2; }
 .tab-btn.active { background: transparent; color: var(--green-dark); }
 .tab-btn.active .tab-icon-wrap { background: var(--green-soft); }
 .tab-btn.active small { color: var(--green-dark); font-weight: 750; }
+.tab-scan-btn {
+  position: relative;
+  grid-column: 3;
+  grid-row: 1;
+  z-index: 2;
+  justify-content: flex-end;
+  padding: 0 0 5px;
+  overflow: visible;
+  background: transparent;
+  color: var(--muted);
+}
+.tab-scan-btn:hover, .tab-scan-btn:focus-visible { background: transparent; }
+.scan-fab-icon {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  transform: translateX(-50%);
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #1d72e8, #1557b0);
+  box-shadow: 0 8px 20px rgba(26,115,232,0.35);
+  color: #fff;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.scan-fab-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab-scan-btn:hover .scan-fab-icon { box-shadow: 0 10px 24px rgba(26,115,232,0.42); }
+.tab-scan-btn:active .scan-fab-icon { transform: translateX(-50%) scale(0.95); }
+.tab-scan-btn small { margin-top: auto; }
 .toast { bottom: calc(80px + var(--safe-bottom)); }
 
 @media (min-width: 760px) {

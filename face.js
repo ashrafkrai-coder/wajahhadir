@@ -412,6 +412,8 @@ export function initFaceAttendance({ students, selectedStudent, isPresent, confi
     open('scan');
   });
 
+  $('faceNavScanBtn').addEventListener('click', () => $('faceScanBtn').click());
+
   // Event delegation untuk senarai murid
   $('studentList').addEventListener('click', async (event) => {
     const button = event.target.closest('[data-face-action]');

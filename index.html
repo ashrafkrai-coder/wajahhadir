@@ -195,11 +195,19 @@
       </section>
     </main>
 
-    <nav class="tabbar" role="tablist" aria-label="Navigasi utama">
+    <nav class="tabbar" aria-label="Navigasi utama">
+      <div class="tabbar-tabs" role="tablist" aria-label="Halaman">
       <button id="tabBtnDashboard" class="tab-btn active" data-tab="dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="true"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5.5 9v11h13V9M9 20v-6h6v6" /></svg></span><small>Dashboard</small></button>
       <button id="tabBtnAttendance" class="tab-btn" data-tab="attendance" role="tab" aria-controls="tab-attendance" aria-selected="false" tabindex="-1"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /><path d="m8 16 2 2 4-4" /></svg></span><small>Kehadiran</small></button>
       <button id="tabBtnStudents" class="tab-btn" data-tab="students" role="tab" aria-controls="tab-students" aria-selected="false" tabindex="-1"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1m1-14a3 3 0 0 1 0 6m2 2a5 5 0 0 1 3 4.6V20" /></svg></span><small>Murid</small></button>
       <button id="tabBtnSettings" class="tab-btn" data-tab="settings" role="tab" aria-controls="tab-settings" aria-selected="false" tabindex="-1"><span class="tab-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.4.8l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.4-.8l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.6l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.4-.8l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.4.8l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.6Z" /></svg></span><small>Tetapan</small></button>
+      </div>
+      <button id="faceNavScanBtn" class="tab-btn tab-scan-btn" type="button" aria-label="Imbas wajah">
+        <span class="scan-fab-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4.5 8V6.5a2 2 0 0 1 2-2H8m8 0h1.5a2 2 0 0 1 2 2V8m0 8v1.5a2 2 0 0 1-2 2H16m-8 0H6.5a2 2 0 0 1-2-2V16" /><path d="M9 10v.01M15 10v.01M8.5 15a4.5 4.5 0 0 1 7 0" /></svg>
+        </span>
+        <small>Imbas</small>
+      </button>
     </nav>
   </div>
 
