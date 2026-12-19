@@ -26,6 +26,10 @@ document.addEventListener('DOMContentLoaded', () => {
   authTitle = document.getElementById('authTitle');
   authIntro = document.getElementById('authIntro');
 
+  if (authSwitchBtn) {
+    authSwitchBtn.addEventListener('click', () => setMode(mode === 'register' ? 'login' : 'register'));
+  }
+
   authForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!authForm.reportValidity()) return;
@@ -247,10 +251,6 @@ window.appAuth = {
 const logoutBtn = document.getElementById('logoutBtn');
 if (logoutBtn) {
   logoutBtn.addEventListener('click', () => window.appAuth.signOut());
-}
-
-if (authSwitchBtn) {
-  authSwitchBtn.addEventListener('click', () => setMode(mode === 'register' ? 'login' : 'register'));
 }
 
 async function initAuth() {
