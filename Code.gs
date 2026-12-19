@@ -176,6 +176,13 @@ function daftarAkaun_(emailValue, passwordValue) {
   return ciptaSesi_(email, false);
 }
 
+function padamSemuaAkaun_() {
+  const sh = getAkaunSheet_();
+  const last = sh.getLastRow();
+  if (last > 1) sh.deleteRows(2, last - 1);
+  return 'Semua akaun telah dipadam.';
+}
+
 function ciptaSesi_(email, rememberMe) {
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   const duration = rememberMe === true ? TEMPOH_SESI_INGAT_MS : TEMPOH_SESI_MS;
@@ -547,6 +554,14 @@ function doPost(e) {
       lock.waitLock(20000);
       locked = true;
       return jsonOut_(logMasuk_(d.email, d.password, d.rememberMe === true));
+    }
+
+    if (d.action === 'padam-semua-akaun') {
+      lock.waitLock(20000);
+      locked = true;
+      const email = semakSesi_(d.sessionToken);
+      if (!adminDibenarkan_(email)) throw new Error('Hanya pentadbir boleh padam semua akaun.');
+      return jsonOut_({ ok: true, message: padamSemuaAkaun_() });
     }
 
     const email = semakSesi_(d.sessionToken);
