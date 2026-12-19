@@ -69,30 +69,41 @@ test('approved administrators create allowlisted accounts with a password hash',
   assert.equal(rows[0].includes('long-password-123'), false);
 });
 
-test('login rejects an email outside the allowlist before looking up an account', () => {
+test('login rejects wrong password regardless of allowlist', () => {
   const context = loadAppsScript('admin@example.edu');
+  const accountRows = [];
+  context.cariAkaun_ = () => null;
+  context.getAkaunSheet_ = () => ({ appendRow: (row) => accountRows.push(row) });
+  context.Utilities = {
+    getUuid: () => 'salt',
+    computeDigest: () => new Uint8Array([1, 2, 3]),
+    base64EncodeWebSafe: (bytes) => 'bW9jaw==',
+    DigestAlgorithm: { SHA_256: 'SHA_256' },
+    Charset: { UTF_8: 'UTF-8' }
+  };
+  context.hashKataLaluan_ = () => 'pbkdf2-sha256$hash';
+  context.CacheService = {
+    getScriptCache: () => ({
+      get: () => '0',
+      put: () => {}
+    })
+  };
   assert.throws(
-    () => context.logMasuk_('attacker@example.edu', 'long-password-123', false),
+    () => context.logMasuk_('anyone@example.edu', 'wrong-password-123', false),
     /E-mel atau kata laluan tidak betul/
   );
 });
 
-test('public registration endpoint rejects emails outside the allowlist', () => {
+test('public registration accepts any email and creates session', () => {
   const context = loadAppsScript();
-  const result = context.doPost({
-    postData: { contents: JSON.stringify({ action: 'register', email: 'attacker@example.edu', password: 'long-password-123' }) }
-  });
-  assert.equal(result.ok, false);
-  assert.match(result.error, /tidak dibenarkan mendaftar/);
-});
-
-test('public registration endpoint accepts allowlisted email and creates session', () => {
-  const context = loadAppsScript('teacher@example.edu');
   const accountRows = [];
   const sessionRows = [];
   let regCount = 0;
   context.cariAkaun_ = () => null;
-  context.getAkaunSheet_ = () => ({ appendRow: (row) => accountRows.push(row) });
+  context.getAkaunSheet_ = () => ({
+    appendRow: (row) => accountRows.push(row),
+    getLastRow: () => accountRows.length + 1
+  });
   context.getSesiLogMasukSheet_ = () => ({ appendRow: (row) => sessionRows.push(row) });
   context.CacheService = {
     getScriptCache: () => ({
@@ -109,12 +120,62 @@ test('public registration endpoint accepts allowlisted email and creates session
   };
   context.hashKataLaluan_ = () => 'pbkdf2-sha256$hash';
   const result = context.doPost({
-    postData: { contents: JSON.stringify({ action: 'register', email: 'teacher@example.edu', password: 'long-password-123' }) }
+    postData: { contents: JSON.stringify({ action: 'register', email: 'anyone@example.edu', password: 'long-password-123' }) }
   });
   assert.equal(result.ok, true);
-  assert.equal(result.email, 'teacher@example.edu');
+  assert.equal(result.email, 'anyone@example.edu');
   assert.equal(typeof result.sessionToken, 'string');
   assert.equal(accountRows.length, 1);
-  assert.equal(accountRows[0][0], 'teacher@example.edu');
+  assert.equal(accountRows[0][0], 'anyone@example.edu');
+  assert.equal(accountRows[0][5], 'admin');
   assert.equal(sessionRows.length, 1);
+});
+
+test('first registration is admin, subsequent are pengguna', () => {
+  const context = loadAppsScript();
+  const accountRows = [];
+  let regCount = 0;
+  context.cariAkaun_ = (email) => {
+    const found = accountRows.find(r => r[0] === email);
+    return found ? { row: accountRows.indexOf(found) + 2, data: found } : null;
+  };
+  context.getAkaunSheet_ = () => ({
+    appendRow: (row) => accountRows.push(row),
+    getLastRow: () => accountRows.length + 1
+  });
+  context.getSesiLogMasukSheet_ = () => ({ appendRow: () => {} });
+  context.CacheService = {
+    getScriptCache: () => ({
+      get: (k) => (k === 'register:hour' ? String(regCount) : null),
+      put: (k, v) => { if (k === 'register:hour') regCount = Number(v); }
+    })
+  };
+  context.Utilities = {
+    getUuid: () => 'token-' + Math.random().toString(36).slice(2),
+    computeDigest: () => new Uint8Array([1, 2, 3]),
+    base64EncodeWebSafe: (bytes) => 'bW9jaw==',
+    DigestAlgorithm: { SHA_256: 'SHA_256' },
+    Charset: { UTF_8: 'UTF-8' }
+  };
+  context.hashKataLaluan_ = () => 'pbkdf2-sha256$hash';
+
+  const r1 = context.doPost({ postData: { contents: JSON.stringify({ action: 'register', email: 'first@example.edu', password: 'long-password-123' }) } });
+  assert.equal(r1.ok, true);
+  assert.equal(accountRows[0][5], 'admin');
+
+  const r2 = context.doPost({ postData: { contents: JSON.stringify({ action: 'register', email: 'second@example.edu', password: 'long-password-123' }) } });
+  assert.equal(r2.ok, true);
+  assert.equal(accountRows[1][5], 'pengguna');
+});
+
+test('adminDibenarkan_ checks account role not property', () => {
+  const context = loadAppsScript();
+  const accountRows = [['admin@example.edu', 'salt', 'hash', '10000', 'date', 'admin'], ['user@example.edu', 'salt', 'hash', '10000', 'date', 'pengguna']];
+  context.cariAkaun_ = (email) => {
+    const found = accountRows.find(r => r[0] === email);
+    return found ? { row: accountRows.indexOf(found) + 2, data: found } : null;
+  };
+  assert.equal(context.adminDibenarkan_('admin@example.edu'), true);
+  assert.equal(context.adminDibenarkan_('user@example.edu'), false);
+  assert.equal(context.adminDibenarkan_('unknown@example.edu'), false);
 });

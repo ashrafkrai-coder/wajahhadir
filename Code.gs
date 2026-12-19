@@ -44,7 +44,7 @@ function selamatSheet_(value) {
 }
 
 function getAkaunSheet_() {
-  return ensureSheet_(SHEET_AKAUN, ['E-mel', 'Salt', 'Hash Kata Laluan', 'Iterasi', 'Dicipta']);
+  return ensureSheet_(SHEET_AKAUN, ['E-mel', 'Salt', 'Hash Kata Laluan', 'Iterasi', 'Dicipta', 'Peranan']);
 }
 
 function getSesiLogMasukSheet_() {
@@ -68,7 +68,8 @@ function emailDibenarkan_(email) {
 }
 
 function adminDibenarkan_(email) {
-  return emailDalamProperty_(PROPERTY_ADMIN_EMAILS, email);
+  const account = cariAkaun_(email);
+  return account ? String(account.data[5] || 'pengguna') === 'admin' : false;
 }
 
 function showAdminAccountDialog() {
@@ -83,7 +84,7 @@ function showAdminAccountDialog() {
 
 function createApprovedAccount(emailValue, passwordValue) {
   const operatorEmail = Session.getActiveUser().getEmail();
-  if (!adminDibenarkan_(operatorEmail)) {
+  if (!emailDalamProperty_(PROPERTY_ADMIN_EMAILS, operatorEmail)) {
     throw new Error('Hanya pentadbir yang disenaraikan dalam Script Property ADMIN_EMAILS boleh mencipta akaun.');
   }
 
@@ -147,7 +148,7 @@ function cariAkaun_(email) {
   const match = sh.getRange(2, 1, last - 1, 1).createTextFinder(email).matchEntireCell(true).matchCase(false).findNext();
   if (!match) return null;
   const row = match.getRow();
-  const data = sh.getRange(row, 1, 1, 5).getValues()[0];
+  const data = sh.getRange(row, 1, 1, 6).getValues()[0];
   return { row: row, data: data };
 }
 
@@ -163,15 +164,20 @@ function daftarAkaun_(emailValue, passwordValue) {
   const email = String(emailValue || '').trim().toLowerCase();
   const password = String(passwordValue || '');
   if (!emailSah_(email)) throw new Error('Masukkan alamat e-mel yang sah.');
-  if (!emailDibenarkan_(email)) throw new Error('E-mel ini tidak dibenarkan mendaftar. Hubungi pentadbir sekolah.');
   if (password.length < 10 || password.length > 128) throw new Error('Kata laluan mesti antara 10 hingga 128 aksara.');
   if (cariAkaun_(email)) throw new Error('E-mel ini sudah berdaftar.');
+
   const cache = CacheService.getScriptCache();
   const registrations = Number(cache.get('register:hour') || 0);
   if (registrations >= 20) throw new Error('Pendaftaran sementara penuh. Cuba lagi kemudian.');
+
+  const sh = getAkaunSheet_();
+  const last = sh.getLastRow();
+  const peranan = (last < 2) ? 'admin' : 'pengguna';
+
   const salt = Utilities.getUuid() + Utilities.getUuid();
   const hash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
-  getAkaunSheet_().appendRow([email, salt, hash, ITERASI_KATA_LALUAN, new Date().toISOString()]);
+  sh.appendRow([email, salt, hash, ITERASI_KATA_LALUAN, new Date().toISOString(), peranan]);
   cache.put('register:hour', String(registrations + 1), 3600);
   return ciptaSesi_(email, false);
 }
@@ -179,8 +185,30 @@ function daftarAkaun_(emailValue, passwordValue) {
 function padamSemuaAkaun_() {
   const sh = getAkaunSheet_();
   const last = sh.getLastRow();
-  if (last > 1) sh.deleteRows(2, last - 1);
-  return 'Semua akaun telah dipadam.';
+  const deleted = Math.max(0, last - 1);
+  if (deleted) sh.deleteRows(2, deleted);
+  const sessions = getSesiLogMasukSheet_();
+  const sessionLast = sessions.getLastRow();
+  const deletedSessions = Math.max(0, sessionLast - 1);
+  if (deletedSessions) sessions.deleteRows(2, deletedSessions);
+  return deleted + ' akaun dan ' + deletedSessions + ' sesi log masuk telah dipadam.';
+}
+
+// Jalankan secara manual dalam editor Apps Script untuk mengosongkan semua akaun dan sesi.
+// Tindakan ini tidak boleh dibatalkan; akaun perlu dicipta semula melalui menu pentadbir.
+function padamSemuaAkaunDanSesi() {
+  if (!adminDibenarkan_(Session.getActiveUser().getEmail())) {
+    throw new Error('Hanya pentadbir dalam ADMIN_EMAILS boleh memadam akaun.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const result = padamSemuaAkaun_();
+    try { getSS_().toast(result, 'Kelab al-Quran', 8); } catch (e) {}
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function ciptaSesi_(email, rememberMe) {
@@ -203,7 +231,6 @@ function logMasuk_(emailValue, passwordValue, rememberMe) {
   const email = String(emailValue || '').trim().toLowerCase();
   const password = String(passwordValue || '');
   if (!emailSah_(email) || password.length > 128) throw new Error('E-mel atau kata laluan tidak betul.');
-  if (!emailDibenarkan_(email)) throw new Error('E-mel atau kata laluan tidak betul.');
   const attempts = hadCubaanLogin_(email);
   const account = cariAkaun_(email);
   const salt = account ? String(account.data[1]) : 'akaun-tidak-wujud';
@@ -235,10 +262,6 @@ function semakSesi_(tokenValue) {
   const values = sh.getRange(row, 2, 1, 2).getValues()[0];
   const email = String(values[0] || '').trim().toLowerCase();
   if (Date.parse(values[1]) <= Date.now()) {
-    sh.deleteRow(row);
-    throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
-  }
-  if (!emailDibenarkan_(email)) {
     sh.deleteRow(row);
     throw new Error('Sesi log masuk tamat. Sila log masuk semula.');
   }
