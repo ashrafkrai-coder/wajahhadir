@@ -5,8 +5,10 @@ const SESSION_KEY = 'hw.session';
 // Pembolehubah DOM
 let authScreen, app, authForm, emailInput, passwordInput, authMessage, submitButton;
 let rememberLoginInput;
+let authSwitchBtn, authSwitchText, authTitle, authIntro;
 
 // State
+let mode = 'login';
 let appStarted = false;
 
 // Penambahbaikan 1: Pastikan DOM sedia sebelum mengakses elemen (mengelakkan ralat jika skrip dimuat secara tidak dijangka)
@@ -19,6 +21,10 @@ document.addEventListener('DOMContentLoaded', () => {
   rememberLoginInput = document.getElementById('rememberLogin');
   authMessage = document.getElementById('authMessage');
   submitButton = document.getElementById('authSubmit');
+  authSwitchBtn = document.getElementById('authSwitch');
+  authSwitchText = document.getElementById('authSwitchText');
+  authTitle = document.getElementById('authTitle');
+  authIntro = document.getElementById('authIntro');
 
   authForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -26,12 +32,18 @@ document.addEventListener('DOMContentLoaded', () => {
     submitButton.disabled = true;
     message('Sedang memproses...', '');
     try {
-      const result = await api('login', {
+      const payload = {
         email: emailInput.value.trim().toLowerCase(),
-        password: passwordInput.value,
-        rememberMe: rememberLoginInput.checked
-      });
-      await showApp(result.sessionToken, result.email, false);
+        password: passwordInput.value
+      };
+      if (mode === 'login') {
+        payload.rememberMe = rememberLoginInput.checked;
+        const result = await api('login', payload);
+        await showApp(result.sessionToken, result.email, false);
+      } else {
+        const result = await api('register', payload);
+        await showApp(result.sessionToken, result.email, false);
+      }
     } catch (error) {
       message(friendlyError(error), 'error');
     } finally {
@@ -111,17 +123,29 @@ function message(text, type = '') {
 }
 
 function resetLoginForm() {
-  document.getElementById('authTitle').textContent = 'Selamat datang';
-  document.getElementById('authIntro').textContent = 'Log masuk untuk mengurus kehadiran.';
-  submitButton.textContent = 'Log masuk';
-  passwordInput.autocomplete = 'current-password';
+  const isRegister = mode === 'register';
+  document.getElementById('authTitle').textContent = isRegister ? 'Daftar akaun' : 'Selamat datang';
+  document.getElementById('authIntro').textContent = isRegister
+    ? 'Daftar e-mel dan kata laluan untuk mengakses rekod kehadiran.'
+    : 'Log masuk untuk mengurus kehadiran.';
+  submitButton.textContent = isRegister ? 'Daftar akaun' : 'Log masuk';
+  passwordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
   passwordInput.required = true;
   passwordInput.minLength = 10;
   emailInput.required = true;
+  rememberLoginInput.hidden = !isRegister ? false : true;
+  rememberLoginInput.checked = false;
   
   authForm.hidden = false;
   authForm.reset();
-  rememberLoginInput.checked = false;
+}
+
+function setMode(nextMode) {
+  mode = nextMode;
+  resetLoginForm();
+  if (authSwitchBtn) authSwitchBtn.textContent = mode === 'register' ? 'Log masuk' : 'Daftar akaun';
+  if (authSwitchText) authSwitchText.textContent = mode === 'register' ? 'Sudah ada akaun?' : 'Belum ada akaun?';
+  message('');
 }
 
 async function showApp(sessionToken, email, verifySession = true) {
@@ -223,6 +247,10 @@ window.appAuth = {
 const logoutBtn = document.getElementById('logoutBtn');
 if (logoutBtn) {
   logoutBtn.addEventListener('click', () => window.appAuth.signOut());
+}
+
+if (authSwitchBtn) {
+  authSwitchBtn.addEventListener('click', () => setMode(mode === 'register' ? 'login' : 'register'));
 }
 
 async function initAuth() {

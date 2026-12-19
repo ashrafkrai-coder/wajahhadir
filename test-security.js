@@ -77,11 +77,44 @@ test('login rejects an email outside the allowlist before looking up an account'
   );
 });
 
-test('public registration endpoint is rejected without creating an account', () => {
+test('public registration endpoint rejects emails outside the allowlist', () => {
   const context = loadAppsScript();
   const result = context.doPost({
     postData: { contents: JSON.stringify({ action: 'register', email: 'attacker@example.edu', password: 'long-password-123' }) }
   });
   assert.equal(result.ok, false);
-  assert.match(result.error, /Pendaftaran awam ditutup/);
+  assert.match(result.error, /tidak dibenarkan mendaftar/);
+});
+
+test('public registration endpoint accepts allowlisted email and creates session', () => {
+  const context = loadAppsScript('teacher@example.edu');
+  const accountRows = [];
+  const sessionRows = [];
+  let regCount = 0;
+  context.cariAkaun_ = () => null;
+  context.getAkaunSheet_ = () => ({ appendRow: (row) => accountRows.push(row) });
+  context.getSesiLogMasukSheet_ = () => ({ appendRow: (row) => sessionRows.push(row) });
+  context.CacheService = {
+    getScriptCache: () => ({
+      get: (k) => (k === 'register:hour' ? String(regCount) : null),
+      put: (k, v) => { if (k === 'register:hour') regCount = Number(v); }
+    })
+  };
+  context.Utilities = {
+    getUuid: () => 'fixed-token-1234567890fixed-token-1234567890',
+    computeDigest: () => new Uint8Array([1, 2, 3]),
+    base64EncodeWebSafe: (bytes) => 'bW9jaw==',
+    DigestAlgorithm: { SHA_256: 'SHA_256' },
+    Charset: { UTF_8: 'UTF-8' }
+  };
+  context.hashKataLaluan_ = () => 'pbkdf2-sha256$hash';
+  const result = context.doPost({
+    postData: { contents: JSON.stringify({ action: 'register', email: 'teacher@example.edu', password: 'long-password-123' }) }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.email, 'teacher@example.edu');
+  assert.equal(typeof result.sessionToken, 'string');
+  assert.equal(accountRows.length, 1);
+  assert.equal(accountRows[0][0], 'teacher@example.edu');
+  assert.equal(sessionRows.length, 1);
 });

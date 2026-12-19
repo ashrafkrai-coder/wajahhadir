@@ -159,6 +159,23 @@ function bersihkanSesiLuput_() {
   }
 }
 
+function daftarAkaun_(emailValue, passwordValue) {
+  const email = String(emailValue || '').trim().toLowerCase();
+  const password = String(passwordValue || '');
+  if (!emailSah_(email)) throw new Error('Masukkan alamat e-mel yang sah.');
+  if (!emailDibenarkan_(email)) throw new Error('E-mel ini tidak dibenarkan mendaftar. Hubungi pentadbir sekolah.');
+  if (password.length < 10 || password.length > 128) throw new Error('Kata laluan mesti antara 10 hingga 128 aksara.');
+  if (cariAkaun_(email)) throw new Error('E-mel ini sudah berdaftar.');
+  const cache = CacheService.getScriptCache();
+  const registrations = Number(cache.get('register:hour') || 0);
+  if (registrations >= 20) throw new Error('Pendaftaran sementara penuh. Cuba lagi kemudian.');
+  const salt = Utilities.getUuid() + Utilities.getUuid();
+  const hash = hashKataLaluan_(password, salt, ITERASI_KATA_LALUAN);
+  getAkaunSheet_().appendRow([email, salt, hash, ITERASI_KATA_LALUAN, new Date().toISOString()]);
+  cache.put('register:hour', String(registrations + 1), 3600);
+  return ciptaSesi_(email, false);
+}
+
 function ciptaSesi_(email, rememberMe) {
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   const duration = rememberMe === true ? TEMPOH_SESI_INGAT_MS : TEMPOH_SESI_MS;
@@ -521,7 +538,9 @@ function doPost(e) {
     const d = JSON.parse(contents);
 
     if (d.action === 'register') {
-      throw new Error('Pendaftaran awam ditutup. Hubungi pentadbir sekolah untuk mendapatkan akaun.');
+      lock.waitLock(20000);
+      locked = true;
+      return jsonOut_(daftarAkaun_(d.email, d.password));
     }
 
     if (d.action === 'login') {
